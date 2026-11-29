@@ -9,6 +9,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCurrency } from "@/lib/currency";
+import { useLanguage } from "@/lib/i18n";
 import type {
   DeliveryRun,
   DeliveryRunOrderSummary,
@@ -23,16 +24,15 @@ const NEXT_RUN_STATUS: Record<DeliveryRunStatus, DeliveryRunStatus | null> = {
   Completed: null,
 };
 
-const NEXT_STATUS_LABEL: Record<DeliveryRunStatus, string> = {
-  Planned: "Start Farm Pickups (PickingUp)",
-  PickingUp: "Depart for Buyers (InTransit)",
-  InTransit: "Complete Milk-Run",
-  Completed: "Completed",
-};
-
 export default function LogisticsPage() {
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
+  const {
+    t,
+    translateRunStatus,
+    translateOrderStatus,
+    translateFulfillmentType,
+  } = useLanguage();
   const [runs, setRuns] = useState<DeliveryRun[]>([]);
   const [unassignedOrders, setUnassignedOrders] = useState<Order[]>([]);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
@@ -67,7 +67,7 @@ export default function LogisticsPage() {
       setRuns(runsRes.items);
       setUnassignedOrders(ordersRes.items);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load logistics data.");
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
     } finally {
       setLoading(false);
     }
@@ -87,7 +87,7 @@ export default function LogisticsPage() {
       })
       .catch((err) => {
         if (active) {
-          setError(err instanceof ApiError ? err.message : "Failed to load logistics data.");
+          setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
         }
       })
       .finally(() => {
@@ -102,12 +102,12 @@ export default function LogisticsPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-[#DCE6DF] bg-white p-6 text-center">
-        <p className="font-semibold">Sign in to access Milk-Run Dispatch.</p>
+        <p className="font-semibold">{t.logistics.signInPrompt}</p>
         <Link
           href="/login"
           className="mt-4 inline-block rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white"
         >
-          Sign in with OTP
+          {t.common.signInOtp}
         </Link>
       </div>
     );
@@ -116,7 +116,7 @@ export default function LogisticsPage() {
   if (!canAccess) {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-900">
-        Milk-Run Logistics is restricted to Admin dispatchers and Drivers.
+        {t.logistics.accessDenied}
       </div>
     );
   }
@@ -130,7 +130,7 @@ export default function LogisticsPage() {
   async function handleCreateRun(e: React.FormEvent) {
     e.preventDefault();
     if (selectedOrderIds.length === 0) {
-      setError("Select at least one Confirmed order to create a delivery run.");
+      setError(t.logistics.selectOrderError);
       return;
     }
 
@@ -149,7 +149,7 @@ export default function LogisticsPage() {
       setSelectedOrderIds([]);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create delivery run.");
+      setError(err instanceof ApiError ? err.message : t.logistics.createRunError);
     } finally {
       setSubmitting(false);
     }
@@ -165,7 +165,7 @@ export default function LogisticsPage() {
       await logisticsApi.updateRunStatus(run.id, nextStatus);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to update run status.");
+      setError(err instanceof ApiError ? err.message : t.logistics.updateStatusError);
     } finally {
       setUpdatingRunId(null);
     }
@@ -219,7 +219,7 @@ export default function LogisticsPage() {
       setReconcilingOrderId(null);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to reconcile delivery weights.");
+      setError(err instanceof ApiError ? err.message : t.logistics.reconcileError);
     } finally {
       setSavingReconcile(false);
     }
@@ -232,7 +232,7 @@ export default function LogisticsPage() {
       const uploaded = await ordersApi.uploadProofPhoto(orderId, file);
       updateDraftField(orderId, idx, "proofUrl", uploaded.url);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to upload scale proof photo.");
+      setError(err instanceof ApiError ? err.message : t.logistics.uploadProofError);
     }
   }
 
@@ -240,9 +240,9 @@ export default function LogisticsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#1B4332]">Morning Milk-Run Dispatch</h1>
+          <h1 className="text-2xl font-bold text-[#1B4332]">{t.logistics.title}</h1>
           <p className="text-sm text-stone-500">
-            Batch farmer-confirmed orders into refrigerated morning runs and update pickup/transit status.
+            {t.logistics.subtitle}
           </p>
         </div>
         <button
@@ -250,27 +250,27 @@ export default function LogisticsPage() {
           onClick={() => void reload()}
           className="rounded-xl border border-[#D4DFD7] bg-white px-4 py-2 text-sm font-semibold text-[#1B4332]"
         >
-          Refresh
+          {t.common.refresh}
         </button>
       </div>
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-          {error}
+          {error === "__LOAD_ERROR__" ? t.logistics.loadError : error}
         </div>
       )}
 
       {user.role === "Admin" && (
         <section className="rounded-2xl border border-[#DCE6DF] bg-white p-5 shadow-xs">
           <h2 className="text-lg font-bold text-[#1B4332]">
-            1. Batch Confirmed Orders Into a Delivery Run
+            {t.logistics.section1Title}
           </h2>
 
           {loading ? (
-            <p className="mt-3 text-sm text-stone-500">Loading confirmed orders...</p>
+            <p className="mt-3 text-sm text-stone-500">{t.logistics.loadingConfirmed}</p>
           ) : unassignedOrders.length === 0 ? (
             <p className="mt-3 rounded-xl bg-[#F4F7F5] p-4 text-sm text-stone-600">
-              No unassigned Confirmed orders waiting for dispatch right now.
+              {t.logistics.noUnassigned}
             </p>
           ) : (
             <form onSubmit={(e) => void handleCreateRun(e)} className="mt-4 space-y-4">
@@ -294,12 +294,15 @@ export default function LogisticsPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-[#1F2933]">
-                          {order.farmerName ?? "Farmer"} → {order.restaurantName ?? "Restaurant"}
+                          {order.farmerName ?? t.logistics.defaultFarmer} →{" "}
+                          {order.restaurantName ?? t.logistics.defaultRestaurant}
                         </p>
                         <p className="text-xs text-stone-500">
-                          Order #{order.id.slice(0, 8)} •{" "}
-                          {order.items.reduce((s, i) => s + i.estimatedWeightKg, 0)} kg •{" "}
-                          {formatPrice(order.finalTotalAmount)} ({order.fulfillmentType})
+                          {t.logistics.orderPrefix}
+                          {order.id.slice(0, 8)} •{" "}
+                          {order.items.reduce((s, i) => s + i.estimatedWeightKg, 0)} {t.common.kg} •{" "}
+                          {formatPrice(order.finalTotalAmount)} (
+                          {translateFulfillmentType(order.fulfillmentType)})
                         </p>
                       </div>
                     </label>
@@ -311,7 +314,7 @@ export default function LogisticsPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Driver Full Name"
+                  placeholder={t.logistics.driverNamePlaceholder}
                   value={driverName}
                   onChange={(e) => setDriverName(e.target.value)}
                   className="rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
@@ -319,7 +322,7 @@ export default function LogisticsPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Driver Phone (+99450...)"
+                  placeholder={t.logistics.driverPhonePlaceholder}
                   value={driverPhone}
                   onChange={(e) => setDriverPhone(e.target.value)}
                   className="rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
@@ -332,7 +335,7 @@ export default function LogisticsPage() {
                 />
                 <input
                   type="text"
-                  placeholder="Vehicle / Route Note"
+                  placeholder={t.logistics.vehicleNotePlaceholder}
                   value={vehicleNote}
                   onChange={(e) => setVehicleNote(e.target.value)}
                   className="rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
@@ -341,14 +344,14 @@ export default function LogisticsPage() {
 
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-stone-500">
-                  Selected: {selectedOrderIds.length} confirmed order(s)
+                  {t.logistics.selectedPrefix} {selectedOrderIds.length} {t.logistics.selectedSuffix}
                 </span>
                 <button
                   type="submit"
                   disabled={submitting || selectedOrderIds.length === 0}
                   className="rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
                 >
-                  {submitting ? "Dispatching..." : "Create Morning Milk-Run"}
+                  {submitting ? t.logistics.dispatching : t.logistics.createRunButton}
                 </button>
               </div>
             </form>
@@ -357,14 +360,14 @@ export default function LogisticsPage() {
       )}
 
       <section className="space-y-4">
-        <h2 className="text-lg font-bold text-[#1B4332]">2. Active & Scheduled Delivery Runs</h2>
+        <h2 className="text-lg font-bold text-[#1B4332]">{t.logistics.section2Title}</h2>
         {loading ? (
           <div className="rounded-2xl border border-[#E2E8E4] bg-white p-6 text-center text-sm text-stone-500">
-            Loading delivery runs...
+            {t.logistics.loadingRuns}
           </div>
         ) : runs.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-6 text-center text-sm text-stone-500">
-            No delivery runs scheduled yet.
+            {t.logistics.noRuns}
           </div>
         ) : (
           runs.map((run) => {
@@ -378,14 +381,14 @@ export default function LogisticsPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-[#1B4332]">
-                        Run {run.runDate} • {run.driverName}
+                        {t.logistics.runPrefix} {run.runDate} • {run.driverName}
                       </span>
                       <span className="rounded-full bg-[#E9F5EE] px-2.5 py-0.5 text-xs font-semibold text-[#1B4332]">
-                        {run.status}
+                        {translateRunStatus(run.status)}
                       </span>
                     </div>
                     <p className="text-xs text-stone-500">
-                      Phone: {run.driverPhone}
+                      {t.logistics.phoneLabel} {run.driverPhone}
                       {run.vehicleNote ? ` • ${run.vehicleNote}` : ""}
                     </p>
                   </div>
@@ -396,7 +399,9 @@ export default function LogisticsPage() {
                       onClick={() => void handleAdvanceStatus(run)}
                       className="rounded-xl bg-[#2D6A4F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1B4332] disabled:opacity-50"
                     >
-                      {updatingRunId === run.id ? "Updating..." : NEXT_STATUS_LABEL[run.status]}
+                      {updatingRunId === run.id
+                        ? t.common.updating
+                        : t.logistics.nextStatusLabels[run.status]}
                     </button>
                   )}
                 </div>
@@ -415,19 +420,23 @@ export default function LogisticsPage() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <p className="font-semibold text-[#1F2933]">
-                              Pickup: {order.farmerName ?? "Farmer"}
-                              {order.farmerAddress ? ` (${order.farmerAddress})` : ""} → Dropoff:{" "}
-                              {order.restaurantName ?? "Restaurant"}
+                              {t.logistics.pickupLabel}{" "}
+                              {order.farmerName ?? t.logistics.defaultFarmer}
+                              {order.farmerAddress ? ` (${order.farmerAddress})` : ""} →{" "}
+                              {t.logistics.dropoffLabel}{" "}
+                              {order.restaurantName ?? t.logistics.defaultRestaurant}
                               {order.deliveryAddress ? ` (${order.deliveryAddress})` : ""}
                             </p>
                             <p className="text-xs text-stone-500">
-                              Order #{order.id.slice(0, 8)} • Est {order.totalEstimatedWeightKg} kg
-                              {" "}• Final {formatPrice(order.finalTotalAmount)}
+                              {t.logistics.orderPrefix}
+                              {order.id.slice(0, 8)} • {t.logistics.estShort}{" "}
+                              {order.totalEstimatedWeightKg} {t.common.kg} • {t.logistics.finalShort}{" "}
+                              {formatPrice(order.finalTotalAmount)}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
-                              {order.status}
+                              {translateOrderStatus(order.status)}
                             </span>
                             {canReconcile && (
                               <button
@@ -435,7 +444,9 @@ export default function LogisticsPage() {
                                 onClick={() => openReconcilePanel(order)}
                                 className="rounded-lg border border-[#1B4332] px-2.5 py-1 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
                               >
-                                {isOpen ? "Close Scale Form" : "Reconcile Weights"}
+                                {isOpen
+                                  ? t.logistics.closeScaleForm
+                                  : t.logistics.reconcileWeights}
                               </button>
                             )}
                           </div>
@@ -444,7 +455,7 @@ export default function LogisticsPage() {
                         {isOpen && drafts.length === order.items.length && (
                           <div className="mt-3 space-y-3 rounded-xl border border-[#DCE6DF] bg-[#FAF9F6] p-3 text-xs">
                             <p className="font-semibold text-[#1B4332]">
-                              Doorstep Scale & Quality Entry (±10% variance triggers buyer sign-off)
+                              {t.logistics.scaleFormTitle}
                             </p>
                             {order.items.map((item, idx) => {
                               const est = item.estimatedWeightKg;
@@ -464,16 +475,21 @@ export default function LogisticsPage() {
                                       {item.productTitleSnapshot}
                                     </p>
                                     <p className="text-stone-500">
-                                      Est: {est} kg @ {formatPrice(item.unitPriceApplied)}/kg
+                                      {t.logistics.estShort}: {est} {t.common.kg} @{" "}
+                                      {formatPrice(item.unitPriceApplied)}/{t.common.kg}
                                     </p>
                                     {flagged && (
                                       <p className="mt-0.5 font-semibold text-amber-700">
-                                        {variancePct.toFixed(1)}% var / {rejected}kg rej → Buyer approval required
+                                        {variancePct.toFixed(1)}% {t.logistics.varShort} / {rejected}{" "}
+                                        {t.common.kg} {t.logistics.rejShort} →{" "}
+                                        {t.logistics.buyerApprovalRequired}
                                       </p>
                                     )}
                                   </div>
                                   <label className="block">
-                                    <span className="text-stone-600">Actual Weight (kg)</span>
+                                    <span className="text-stone-600">
+                                      {t.logistics.actualWeightLabel}
+                                    </span>
                                     <input
                                       type="number"
                                       step="0.01"
@@ -486,7 +502,9 @@ export default function LogisticsPage() {
                                     />
                                   </label>
                                   <label className="block">
-                                    <span className="text-stone-600">Rejected (kg)</span>
+                                    <span className="text-stone-600">
+                                      {t.logistics.rejectedWeightLabel}
+                                    </span>
                                     <input
                                       type="number"
                                       step="0.01"
@@ -499,7 +517,9 @@ export default function LogisticsPage() {
                                     />
                                   </label>
                                   <label className="block">
-                                    <span className="text-stone-600">Scale Photo (Upload / URL)</span>
+                                    <span className="text-stone-600">
+                                      {t.logistics.scalePhotoLabel}
+                                    </span>
                                     <input
                                       type="file"
                                       accept="image/webp,image/jpeg,image/png"
@@ -514,7 +534,7 @@ export default function LogisticsPage() {
                                     />
                                     <input
                                       type="url"
-                                      placeholder="or paste https://..."
+                                      placeholder={t.logistics.pasteUrlPlaceholder}
                                       value={drafts[idx].proofUrl}
                                       onChange={(e) =>
                                         updateDraftField(order.id, idx, "proofUrl", e.target.value)
@@ -532,7 +552,7 @@ export default function LogisticsPage() {
                                 onClick={() => void handleSubmitReconcile(order)}
                                 className="rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
                               >
-                                {savingReconcile ? "Saving..." : "Submit Reconciled Delivery"}
+                                {savingReconcile ? t.common.saving : t.logistics.submitReconciled}
                               </button>
                             </div>
                           </div>

@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { adminApi, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useLanguage } from "@/lib/i18n";
 import type { AdminUserItem, UserRole } from "@/lib/types";
 
 export default function AdminVerifyPage() {
   const { user } = useAuth();
+  const { t, translateRole } = useLanguage();
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [filterVerified, setFilterVerified] = useState<"" | "false" | "true">("");
   const [search, setSearch] = useState("");
@@ -25,7 +27,7 @@ export default function AdminVerifyPage() {
       });
       setUsers(res.items);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load users.");
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
     } finally {
       setLoading(false);
     }
@@ -46,7 +48,7 @@ export default function AdminVerifyPage() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof ApiError ? err.message : "Failed to load users.");
+        setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -59,12 +61,12 @@ export default function AdminVerifyPage() {
   if (!user || user.role !== "Admin") {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-[#DCE6DF] bg-white p-6 text-center">
-        <p className="font-semibold">Admin verification console requires Admin role.</p>
+        <p className="font-semibold">{t.admin.authRequired}</p>
         <Link
           href="/login"
           className="mt-4 inline-block rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white"
         >
-          Sign in
+          {t.common.signIn}
         </Link>
       </div>
     );
@@ -75,7 +77,7 @@ export default function AdminVerifyPage() {
       await adminApi.verifyUser(item.id, nextVerified, role);
       await loadUsers();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Verification update failed.");
+      setError(err instanceof ApiError ? err.message : t.admin.verifyError);
     }
   }
 
@@ -83,16 +85,16 @@ export default function AdminVerifyPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#1B4332]">Pilot Onboarding & Verification</h1>
+          <h1 className="text-2xl font-bold text-[#1B4332]">{t.admin.title}</h1>
           <p className="text-sm text-stone-500">
-            Approve pilot farmers, restaurants, and drivers before marketplace activity.
+            {t.admin.subtitle}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <input
             type="text"
-            placeholder="Search phone, name, business..."
+            placeholder={t.admin.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
@@ -102,16 +104,16 @@ export default function AdminVerifyPage() {
             onChange={(e) => setFilterVerified(e.target.value as "" | "false" | "true")}
             className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
           >
-            <option value="">All Statuses</option>
-            <option value="false">Pending Verification</option>
-            <option value="true">Verified</option>
+            <option value="">{t.admin.allStatuses}</option>
+            <option value="false">{t.admin.pendingVerification}</option>
+            <option value="true">{t.admin.verified}</option>
           </select>
         </div>
       </div>
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-          {error}
+          {error === "__LOAD_ERROR__" ? t.admin.loadError : error}
         </div>
       )}
 
@@ -119,24 +121,24 @@ export default function AdminVerifyPage() {
         <table className="w-full text-left text-sm">
           <thead className="border-b border-[#E2E8E4] bg-[#F7FAF8] text-xs uppercase text-stone-600">
             <tr>
-              <th className="px-4 py-3">User</th>
-              <th className="px-4 py-3">Business</th>
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="px-4 py-3">{t.admin.userCol}</th>
+              <th className="px-4 py-3">{t.admin.businessCol}</th>
+              <th className="px-4 py-3">{t.admin.roleCol}</th>
+              <th className="px-4 py-3">{t.admin.statusCol}</th>
+              <th className="px-4 py-3 text-right">{t.admin.actionsCol}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F0F3F1]">
             {loading ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
-                  Loading users...
+                  {t.admin.loadingUsers}
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
-                  No users matched.
+                  {t.admin.noUsers}
                 </td>
               </tr>
             ) : (
@@ -153,12 +155,12 @@ export default function AdminVerifyPage() {
                         <p>{item.region}</p>
                       </>
                     ) : (
-                      <span className="text-stone-400">No profile yet</span>
+                      <span className="text-stone-400">{t.admin.noProfile}</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-semibold">
-                      {item.role}
+                      {translateRole(item.role)}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -169,7 +171,7 @@ export default function AdminVerifyPage() {
                           : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {item.isVerified ? "Verified" : "Pending"}
+                      {item.isVerified ? t.common.verified : t.common.pending}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -183,7 +185,7 @@ export default function AdminVerifyPage() {
                             : "bg-[#1B4332] text-white hover:bg-[#2D6A4F]"
                         }`}
                       >
-                        {item.isVerified ? "Revoke" : "Approve"}
+                        {item.isVerified ? t.admin.revoke : t.admin.approve}
                       </button>
                       {item.role !== "Driver" && item.role !== "Admin" && (
                         <button
@@ -191,7 +193,7 @@ export default function AdminVerifyPage() {
                           onClick={() => void handleVerifyToggle(item, true, "Driver")}
                           className="rounded-lg border border-[#D4DFD7] px-2.5 py-1.5 text-xs font-medium text-[#1B4332] hover:bg-[#E9F5EE]"
                         >
-                          Make Driver
+                          {t.admin.makeDriver}
                         </button>
                       )}
                     </div>

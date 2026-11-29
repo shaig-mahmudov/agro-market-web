@@ -5,12 +5,14 @@ import Link from "next/link";
 import { ApiError, productsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCurrency } from "@/lib/currency";
+import { useLanguage } from "@/lib/i18n";
 import type { Product } from "@/lib/types";
 
 export default function FarmerHubPage() {
   const { user } = useAuth();
   const { config: currencyConfig, formatPrice, toDisplayAmount, fromDisplayAmount } =
     useCurrency();
+  const { t, translateCategory } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export default function FarmerHubPage() {
       const res = await productsApi.listMine();
       setProducts(res.items);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load your listings.");
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
     } finally {
       setLoading(false);
     }
@@ -69,7 +71,7 @@ export default function FarmerHubPage() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof ApiError ? err.message : "Failed to load your listings.");
+        setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -82,12 +84,12 @@ export default function FarmerHubPage() {
   if (!user || (user.role !== "Farmer" && user.role !== "Admin")) {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-[#DCE6DF] bg-white p-6 text-center">
-        <p className="font-semibold">Farmer Hub requires a Farmer or Admin account.</p>
+        <p className="font-semibold">{t.farmer.authRequired}</p>
         <Link
           href="/login"
           className="mt-4 inline-block rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white"
         >
-          Sign in
+          {t.common.signIn}
         </Link>
       </div>
     );
@@ -128,7 +130,7 @@ export default function FarmerHubPage() {
       setImageUrls([]);
       await loadMine();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to publish listing.");
+      setError(err instanceof ApiError ? err.message : t.farmer.publishError);
     } finally {
       setCreating(false);
     }
@@ -176,7 +178,7 @@ export default function FarmerHubPage() {
       setEditingId(null);
       await loadMine();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to save listing updates.");
+      setError(err instanceof ApiError ? err.message : t.farmer.saveEditError);
     } finally {
       setSavingEdit(false);
     }
@@ -190,7 +192,7 @@ export default function FarmerHubPage() {
       });
       await loadMine();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to update listing.");
+      setError(err instanceof ApiError ? err.message : t.farmer.updateError);
     }
   }
 
@@ -202,7 +204,7 @@ export default function FarmerHubPage() {
       });
       await loadMine();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to update stock.");
+      setError(err instanceof ApiError ? err.message : t.farmer.stockError);
     }
   }
 
@@ -211,7 +213,7 @@ export default function FarmerHubPage() {
       await productsApi.remove(productId);
       await loadMine();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete listing.");
+      setError(err instanceof ApiError ? err.message : t.farmer.deleteError);
     }
   }
 
@@ -223,7 +225,7 @@ export default function FarmerHubPage() {
       const uploaded = await productsApi.uploadImage(file);
       setImageUrls((prev) => [...prev, uploaded.url]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to upload produce photo.");
+      setError(err instanceof ApiError ? err.message : t.farmer.uploadPhotoError);
     } finally {
       setUploadingPhoto(false);
     }
@@ -237,7 +239,7 @@ export default function FarmerHubPage() {
       const uploaded = await productsApi.uploadImage(file);
       setEditImageUrls((prev) => [...prev, uploaded.url]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to upload produce photo.");
+      setError(err instanceof ApiError ? err.message : t.farmer.uploadPhotoError);
     } finally {
       setUploadingEditPhoto(false);
     }
@@ -247,24 +249,26 @@ export default function FarmerHubPage() {
     <div className="space-y-6">
       {!user.isVerified && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          Your farmer account is pending admin approval. Once verified, you can publish produce listings to restaurants.
+          {t.farmer.pendingBanner}
         </div>
       )}
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          {error}
+          {error === "__LOAD_ERROR__" ? t.farmer.loadError : error}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* New Produce Form */}
         <section className="rounded-2xl border border-[#DCE6DF] bg-white p-5 shadow-xs lg:col-span-5">
-          <h1 className="text-xl font-bold text-[#1B4332]">Publish Harvest Listing</h1>
+          <h1 className="text-xl font-bold text-[#1B4332]">{t.farmer.publishTitle}</h1>
           <form onSubmit={handleCreate} className="mt-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-stone-700">Category</label>
+                <label className="block text-xs font-semibold text-stone-700">
+                  {t.farmer.categoryLabel}
+                </label>
                 <input
                   type="text"
                   required
@@ -274,31 +278,37 @@ export default function FarmerHubPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700">Variety</label>
+                <label className="block text-xs font-semibold text-stone-700">
+                  {t.farmer.varietyLabel}
+                </label>
                 <input
                   type="text"
                   value={variety}
                   onChange={(e) => setVariety(e.target.value)}
-                  placeholder="Pink Zira"
+                  placeholder={t.farmer.varietyPlaceholder}
                   className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Listing Title *</label>
+              <label className="block text-xs font-semibold text-stone-700">
+                {t.farmer.titleLabel}
+              </label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Zira Pink Greenhouse Tomatoes"
+                placeholder={t.farmer.titlePlaceholder}
                 className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Description</label>
+              <label className="block text-xs font-semibold text-stone-700">
+                {t.farmer.descriptionLabel}
+              </label>
               <textarea
                 rows={2}
                 value={description}
@@ -309,7 +319,9 @@ export default function FarmerHubPage() {
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="block text-xs font-semibold text-stone-700">Stock (kg)</label>
+                <label className="block text-xs font-semibold text-stone-700">
+                  {t.farmer.stockLabel}
+                </label>
                 <input
                   type="number"
                   step="0.5"
@@ -320,7 +332,9 @@ export default function FarmerHubPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700">Min (kg)</label>
+                <label className="block text-xs font-semibold text-stone-700">
+                  {t.farmer.minLabel}
+                </label>
                 <input
                   type="number"
                   step="0.5"
@@ -332,7 +346,7 @@ export default function FarmerHubPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700">
-                  Base {currencyConfig.symbol}/kg
+                  {t.farmer.baseLabel} {currencyConfig.symbol}/{t.common.kg}
                 </label>
                 <input
                   type="number"
@@ -348,21 +362,21 @@ export default function FarmerHubPage() {
             <div className="space-y-2 rounded-xl bg-[#F7FAF8] p-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#1B4332]">
-                  Volume Price Tiers (optional)
+                  {t.farmer.volumeTiersLabel}
                 </span>
                 <button
                   type="button"
                   onClick={() => setTiers((prev) => [...prev, { minKg: "", price: "" }])}
                   className="text-xs font-semibold text-[#2D6A4F] hover:underline"
                 >
-                  + Add Tier
+                  {t.farmer.addTier}
                 </button>
               </div>
               {tiers.map((tier, idx) => (
                 <div key={idx} className="flex items-center gap-2">
                   <input
                     type="number"
-                    placeholder="Min kg (e.g. 50)"
+                    placeholder={t.farmer.minKgTierPlaceholder}
                     value={tier.minKg}
                     onChange={(e) =>
                       setTiers((prev) =>
@@ -374,7 +388,7 @@ export default function FarmerHubPage() {
                   <input
                     type="number"
                     step="0.01"
-                    placeholder={`${currencyConfig.symbol}/kg`}
+                    placeholder={`${currencyConfig.symbol}/${t.common.kg}`}
                     value={tier.price}
                     onChange={(e) =>
                       setTiers((prev) =>
@@ -387,7 +401,7 @@ export default function FarmerHubPage() {
                     type="button"
                     onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
                     className="px-1.5 text-xs text-stone-400 hover:text-red-600"
-                    title="Remove tier"
+                    title={t.farmer.removeTierTitle}
                   >
                     ✕
                   </button>
@@ -400,21 +414,21 @@ export default function FarmerHubPage() {
                 type="text"
                 value={grade}
                 onChange={(e) => setGrade(e.target.value)}
-                placeholder="Grade (A)"
+                placeholder={t.farmer.gradePlaceholder}
                 className="rounded-xl border border-[#D4DFD7] px-2.5 py-2 text-xs"
               />
               <input
                 type="text"
                 value={packaging}
                 onChange={(e) => setPackaging(e.target.value)}
-                placeholder="10kg crate"
+                placeholder={t.farmer.packagingPlaceholder}
                 className="rounded-xl border border-[#D4DFD7] px-2.5 py-2 text-xs"
               />
               <input
                 type="date"
                 value={harvestDate}
                 onChange={(e) => setHarvestDate(e.target.value)}
-                title="Harvest Date"
+                title={t.farmer.harvestDateTitle}
                 className="rounded-xl border border-[#D4DFD7] px-2 py-2 text-xs"
               />
             </div>
@@ -426,12 +440,12 @@ export default function FarmerHubPage() {
                 onChange={(e) => setIsOrganic(e.target.checked)}
                 className="h-4 w-4 accent-[#1B4332]"
               />
-              <span>Certified / Organic produce</span>
+              <span>{t.farmer.organicLabel}</span>
             </label>
 
             <div>
               <label className="block text-xs font-semibold text-stone-700">
-                Produce Photos (PNG / JPG / JPEG / WebP → auto-converted to WebP)
+                {t.farmer.photosLabel}
               </label>
               <input
                 type="file"
@@ -446,7 +460,7 @@ export default function FarmerHubPage() {
               />
               {uploadingPhoto && (
                 <p className="mt-1 text-xs text-stone-500">
-                  Converting image to WebP and uploading...
+                  {t.farmer.convertingUploading}
                 </p>
               )}
               {imageUrls.length > 0 && (
@@ -456,7 +470,7 @@ export default function FarmerHubPage() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={url}
-                        alt={`Produce preview ${idx + 1}`}
+                        alt={`${t.farmer.previewAlt} ${idx + 1}`}
                         className="h-14 w-14 rounded-lg border border-[#D4DFD7] object-cover"
                       />
                       <button
@@ -465,7 +479,7 @@ export default function FarmerHubPage() {
                           setImageUrls((prev) => prev.filter((_, i) => i !== idx))
                         }
                         className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white shadow"
-                        title="Remove photo"
+                        title={t.farmer.removePhotoTitle}
                       >
                         ✕
                       </button>
@@ -480,21 +494,21 @@ export default function FarmerHubPage() {
               disabled={creating || !user.isVerified}
               className="w-full rounded-xl bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
             >
-              {creating ? "Publishing..." : "Publish Listing"}
+              {creating ? t.farmer.publishing : t.farmer.publishButton}
             </button>
           </form>
         </section>
 
         {/* Farmer Listings */}
         <section className="space-y-3 lg:col-span-7">
-          <h2 className="text-xl font-bold text-[#1B4332]">Your Farm Inventory</h2>
+          <h2 className="text-xl font-bold text-[#1B4332]">{t.farmer.inventoryTitle}</h2>
           {loading ? (
             <div className="rounded-2xl border border-[#E2E8E4] bg-white p-6 text-sm text-stone-500">
-              Loading your listings...
+              {t.farmer.loadingListings}
             </div>
           ) : products.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-8 text-center text-sm text-stone-500">
-              You have no active produce listings yet.
+              {t.farmer.noListings}
             </div>
           ) : (
             products.map((p) => (
@@ -522,18 +536,25 @@ export default function FarmerHubPage() {
                               : "bg-stone-200 text-stone-600"
                           }`}
                         >
-                          {p.isActive ? "Active" : "Paused"}
+                          {p.isActive ? t.farmer.activeBadge : t.farmer.pausedBadge}
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-stone-500">
-                        {p.category} • Stock: <strong>{p.availableStockKg} kg</strong> • Min:{" "}
-                        {p.minOrderKg} kg • Base: {formatPrice(p.basePricePerKg)}/kg
+                        {translateCategory(p.category)} • {t.farmer.stockPrefix}{" "}
+                        <strong>
+                          {p.availableStockKg} {t.common.kg}
+                        </strong>{" "}
+                        • {t.farmer.minPrefix} {p.minOrderKg} {t.common.kg} • {t.farmer.basePrefix}{" "}
+                        {formatPrice(p.basePricePerKg)}/{t.common.kg}
                       </p>
                       {p.priceTiers.length > 0 && (
                         <p className="mt-0.5 text-[11px] text-[#2D6A4F]">
-                          Tiers:{" "}
+                          {t.farmer.tiersPrefix}{" "}
                           {p.priceTiers
-                            .map((t) => `${t.minQuantityKg}+ kg @ ${formatPrice(t.pricePerKg)}`)
+                            .map(
+                              (tier) =>
+                                `${tier.minQuantityKg}+ ${t.common.kg} @ ${formatPrice(tier.pricePerKg)}`
+                            )
                             .join(" | ")}
                         </p>
                       )}
@@ -546,28 +567,28 @@ export default function FarmerHubPage() {
                       onClick={() => void handleAddStock(p, 25)}
                       className="rounded-lg border border-[#D4DFD7] px-2.5 py-1 text-xs font-semibold hover:bg-[#E9F5EE]"
                     >
-                      +25 kg
+                      {t.farmer.addStock25}
                     </button>
                     <button
                       type="button"
                       onClick={() => startEditing(p)}
                       className="rounded-lg border border-[#1B4332] px-2.5 py-1 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
                     >
-                      {editingId === p.id ? "Close Edit" : "Edit"}
+                      {editingId === p.id ? t.farmer.closeEdit : t.farmer.edit}
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleToggleActive(p)}
                       className="rounded-lg border border-[#D4DFD7] px-2.5 py-1 text-xs font-semibold hover:bg-stone-100"
                     >
-                      {p.isActive ? "Pause" : "Activate"}
+                      {p.isActive ? t.farmer.pause : t.farmer.activate}
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDelete(p.id)}
                       className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
                     >
-                      Delete
+                      {t.farmer.delete}
                     </button>
                   </div>
                 </div>
@@ -576,7 +597,9 @@ export default function FarmerHubPage() {
                   <div className="mt-4 space-y-3 rounded-xl border border-[#DCE6DF] bg-[#FAF9F6] p-3.5 text-xs">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
                       <label className="sm:col-span-2">
-                        <span className="font-semibold text-stone-700">Title</span>
+                        <span className="font-semibold text-stone-700">
+                          {t.farmer.editTitleLabel}
+                        </span>
                         <input
                           type="text"
                           value={editTitle}
@@ -585,7 +608,9 @@ export default function FarmerHubPage() {
                         />
                       </label>
                       <label>
-                        <span className="font-semibold text-stone-700">Stock (kg)</span>
+                        <span className="font-semibold text-stone-700">
+                          {t.farmer.stockLabel}
+                        </span>
                         <input
                           type="number"
                           step="0.5"
@@ -596,7 +621,9 @@ export default function FarmerHubPage() {
                       </label>
                       <div className="grid grid-cols-2 gap-2">
                         <label>
-                          <span className="font-semibold text-stone-700">Min (kg)</span>
+                          <span className="font-semibold text-stone-700">
+                            {t.farmer.minLabel}
+                          </span>
                           <input
                             type="number"
                             step="0.5"
@@ -607,7 +634,7 @@ export default function FarmerHubPage() {
                         </label>
                         <label>
                           <span className="font-semibold text-stone-700">
-                            Base {currencyConfig.symbol}/kg
+                            {t.farmer.baseLabel} {currencyConfig.symbol}/{t.common.kg}
                           </span>
                           <input
                             type="number"
@@ -622,7 +649,7 @@ export default function FarmerHubPage() {
 
                     <div className="space-y-2">
                       <span className="font-semibold text-[#1B4332]">
-                        Photos (PNG/JPG/JPEG → WebP)
+                        {t.farmer.editPhotosLabel}
                       </span>
                       <input
                         type="file"
@@ -636,7 +663,7 @@ export default function FarmerHubPage() {
                         className="w-full rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1 text-xs"
                       />
                       {uploadingEditPhoto && (
-                        <p className="text-stone-500">Converting to WebP & uploading...</p>
+                        <p className="text-stone-500">{t.farmer.convertingShort}</p>
                       )}
                       {editImageUrls.length > 0 && (
                         <div className="flex flex-wrap gap-2 pt-1">
@@ -645,7 +672,7 @@ export default function FarmerHubPage() {
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={url}
-                                alt={`Listing photo ${idx + 1}`}
+                                alt={`${t.farmer.previewAlt} ${idx + 1}`}
                                 className="h-12 w-12 rounded-lg border border-[#D4DFD7] object-cover"
                               />
                               <button
@@ -654,7 +681,7 @@ export default function FarmerHubPage() {
                                   setEditImageUrls((prev) => prev.filter((_, i) => i !== idx))
                                 }
                                 className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white"
-                                title="Remove photo"
+                                title={t.farmer.removePhotoTitle}
                               >
                                 ✕
                               </button>
@@ -666,7 +693,9 @@ export default function FarmerHubPage() {
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#1B4332]">Volume Price Tiers</span>
+                        <span className="font-semibold text-[#1B4332]">
+                          {t.farmer.editTiersLabel}
+                        </span>
                         <button
                           type="button"
                           onClick={() =>
@@ -674,14 +703,14 @@ export default function FarmerHubPage() {
                           }
                           className="font-semibold text-[#2D6A4F] hover:underline"
                         >
-                          + Add Tier
+                          {t.farmer.addTier}
                         </button>
                       </div>
                       {editTiers.map((tier, idx) => (
                         <div key={idx} className="flex items-center gap-2">
                           <input
                             type="number"
-                            placeholder="Min kg"
+                            placeholder={t.farmer.minKgPlaceholder}
                             value={tier.minKg}
                             onChange={(e) =>
                               setEditTiers((prev) =>
@@ -695,7 +724,7 @@ export default function FarmerHubPage() {
                           <input
                             type="number"
                             step="0.01"
-                            placeholder={`${currencyConfig.symbol}/kg`}
+                            placeholder={`${currencyConfig.symbol}/${t.common.kg}`}
                             value={tier.price}
                             onChange={(e) =>
                               setEditTiers((prev) =>
@@ -725,7 +754,7 @@ export default function FarmerHubPage() {
                         onClick={() => setEditingId(null)}
                         className="rounded-lg border border-[#D4DFD7] bg-white px-3 py-1.5 font-medium text-stone-600"
                       >
-                        Cancel
+                        {t.common.cancel}
                       </button>
                       <button
                         type="button"
@@ -733,7 +762,7 @@ export default function FarmerHubPage() {
                         onClick={() => void handleSaveEdit(p)}
                         className="rounded-lg bg-[#1B4332] px-3.5 py-1.5 font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
                       >
-                        {savingEdit ? "Saving..." : "Save Changes"}
+                        {savingEdit ? t.common.saving : t.farmer.saveChanges}
                       </button>
                     </div>
                   </div>

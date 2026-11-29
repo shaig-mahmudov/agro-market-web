@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import { CURRENCIES, CurrencyCode, useCurrency } from "@/lib/currency";
+import { LANGUAGES, LanguageCode, useLanguage } from "@/lib/i18n";
 
 const rawBasePath = process.env.NEXT_PUBLIC_BASE_PATH?.trim() || "";
 const BASE_PATH =
@@ -20,6 +21,7 @@ export function Navbar() {
   const { user, logout } = useAuth();
   const { items, totalKg, subtotal } = useCart();
   const { currency, setCurrency, formatPrice } = useCurrency();
+  const { lang, setLang, t, translateRole } = useLanguage();
 
   const navLinkClass = (href: string) =>
     `whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
@@ -39,49 +41,66 @@ export function Navbar() {
                 AgroMarket
               </span>
               <span className="ml-2 hidden rounded-full bg-[#D8F3DC] px-2 py-0.5 text-[11px] font-semibold text-[#1B4332] sm:inline-block">
-                B2B Milk-Run
+                {t.nav.badge}
               </span>
             </div>
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
             <Link href="/" className={navLinkClass("/")}>
-              Produce Catalog
+              {t.nav.produceCatalog}
             </Link>
             {user && (
               <Link href="/orders" className={navLinkClass("/orders")}>
-                Orders
+                {t.nav.orders}
               </Link>
             )}
             {(user?.role === "Farmer" || user?.role === "Admin") && (
               <Link href="/farmer" className={navLinkClass("/farmer")}>
-                Farmer Hub
+                {t.nav.farmerHub}
               </Link>
             )}
             {(user?.role === "Admin" || user?.role === "Driver") && (
               <Link href="/logistics" className={navLinkClass("/logistics")}>
-                Milk-Run Dispatch
+                {t.nav.milkRunDispatch}
               </Link>
             )}
             {user?.role === "Admin" && (
               <Link href="/admin" className={navLinkClass("/admin")}>
-                Admin Verify
+                {t.nav.adminVerify}
               </Link>
             )}
             {user && (
               <Link href="/profile" className={navLinkClass("/profile")}>
-                Business Profile
+                {t.nav.businessProfile}
               </Link>
             )}
           </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5">
+          {/* Language Switcher */}
+          <label className="inline-flex shrink-0 items-center rounded-xl border border-[#D4DFD7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B4332] shadow-2xs">
+            <span className="sr-only">{t.common.languageSr}</span>
+            <select
+              aria-label={t.common.languageAria}
+              value={lang}
+              onChange={(e) => setLang(e.target.value as LanguageCode)}
+              className="cursor-pointer bg-transparent pr-1 font-semibold text-[#1B4332] focus:outline-none"
+            >
+              {Object.values(LANGUAGES).map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
           {/* Currency Switcher */}
           <label className="inline-flex shrink-0 items-center rounded-xl border border-[#D4DFD7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B4332] shadow-2xs">
-            <span className="sr-only">Currency</span>
+            <span className="sr-only">{t.common.currencySr}</span>
             <select
-              aria-label="Select currency"
+              aria-label={t.common.currencyAria}
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
               className="cursor-pointer bg-transparent pr-1 font-semibold text-[#1B4332] focus:outline-none"
@@ -111,7 +130,7 @@ export function Navbar() {
               <span className="rounded-md bg-[#1B4332] px-1.5 py-0.5 text-[11px] font-bold text-white">
                 {items.length}
               </span>
-              <span className="text-[#1B4332]">{totalKg} kg</span>
+              <span className="text-[#1B4332]">{totalKg} {t.common.kg}</span>
               <span className="hidden text-[#2D6A4F] sm:inline">
                 • {formatPrice(subtotal)}
               </span>
@@ -126,11 +145,11 @@ export function Navbar() {
               >
                 <span className="font-semibold">{user.fullName}</span>
                 <span className="rounded bg-[#F1F5F2] px-1.5 py-0.5 text-[11px] text-[#2D6A4F]">
-                  {user.role}
+                  {translateRole(user.role)}
                 </span>
                 {!user.isVerified && (
                   <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800">
-                    Pending
+                    {t.common.pending}
                   </span>
                 )}
               </Link>
@@ -139,7 +158,7 @@ export function Navbar() {
                 onClick={() => void logout()}
                 className="rounded-lg border border-[#D4DFD7] bg-white px-3 py-1.5 text-xs font-medium text-[#1F2933] hover:bg-stone-100"
               >
-                Sign out
+                {t.common.signOut}
               </button>
             </div>
           ) : (
@@ -147,7 +166,7 @@ export function Navbar() {
               href="/login"
               className="rounded-lg bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2D6A4F]"
             >
-              Sign in (OTP)
+              {t.common.signInNavbar}
             </Link>
           )}
         </div>
@@ -156,31 +175,31 @@ export function Navbar() {
       {/* Mobile PWA quick nav */}
       <nav className="flex items-center gap-1 overflow-x-auto border-t border-[#E2E8E4] px-4 py-2 md:hidden">
         <Link href="/" className={navLinkClass("/")}>
-          Catalog
+          {t.nav.mobileCatalog}
         </Link>
         {user && (
           <Link href="/orders" className={navLinkClass("/orders")}>
-            Orders
+            {t.nav.orders}
           </Link>
         )}
         {(user?.role === "Farmer" || user?.role === "Admin") && (
           <Link href="/farmer" className={navLinkClass("/farmer")}>
-            Farmer Hub
+            {t.nav.farmerHub}
           </Link>
         )}
         {(user?.role === "Admin" || user?.role === "Driver") && (
           <Link href="/logistics" className={navLinkClass("/logistics")}>
-            Logistics
+            {t.nav.mobileLogistics}
           </Link>
         )}
         {user?.role === "Admin" && (
           <Link href="/admin" className={navLinkClass("/admin")}>
-            Admin
+            {t.nav.mobileAdmin}
           </Link>
         )}
         {user && (
           <Link href="/profile" className={navLinkClass("/profile")}>
-            Profile
+            {t.nav.mobileProfile}
           </Link>
         )}
       </nav>

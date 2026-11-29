@@ -5,11 +5,19 @@ import Link from "next/link";
 import { adminApi, ApiError, ordersApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCurrency } from "@/lib/currency";
+import { useLanguage } from "@/lib/i18n";
 import type { CheckoutGroup, Order, PaymentMethod, PaymentStatus } from "@/lib/types";
 
 export default function OrdersPage() {
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
+  const {
+    t,
+    dateLocale,
+    translateOrderStatus,
+    translatePaymentMethod,
+    translatePaymentStatus,
+  } = useLanguage();
   const [groups, setGroups] = useState<CheckoutGroup[]>([]);
   const [farmerOrders, setFarmerOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,7 +48,7 @@ export default function OrdersPage() {
         setGroups(res.items);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load orders.");
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
     } finally {
       setLoading(false);
     }
@@ -61,7 +69,7 @@ export default function OrdersPage() {
     req
       .catch((err) => {
         if (active) {
-          setError(err instanceof ApiError ? err.message : "Failed to load orders.");
+          setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
         }
       })
       .finally(() => {
@@ -76,12 +84,12 @@ export default function OrdersPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-[#DCE6DF] bg-white p-6 text-center">
-        <p className="font-semibold">Sign in to view your orders.</p>
+        <p className="font-semibold">{t.orders.signInPrompt}</p>
         <Link
           href="/login"
           className="mt-4 inline-block rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white"
         >
-          Sign in with OTP
+          {t.common.signInOtp}
         </Link>
       </div>
     );
@@ -94,7 +102,7 @@ export default function OrdersPage() {
       await ordersApi.repeatOrder(checkoutGroupId);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not repeat order.");
+      setError(err instanceof ApiError ? err.message : t.orders.repeatError);
     } finally {
       setRepeatingId(null);
     }
@@ -111,8 +119,8 @@ export default function OrdersPage() {
         err instanceof ApiError
           ? err.message
           : accept
-            ? "Could not confirm order."
-            : "Could not reject order."
+            ? t.orders.confirmError
+            : t.orders.rejectError
       );
     } finally {
       setRespondingId(null);
@@ -131,8 +139,8 @@ export default function OrdersPage() {
         err instanceof ApiError
           ? err.message
           : approve
-            ? "Could not approve delivery weight."
-            : "Could not dispute delivery."
+            ? t.orders.approveWeightError
+            : t.orders.disputeError
       );
     } finally {
       setConfirmingId(null);
@@ -167,7 +175,7 @@ export default function OrdersPage() {
         ),
       }));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to upload scale proof photo.");
+      setError(err instanceof ApiError ? err.message : t.orders.uploadProofError);
     }
   }
 
@@ -189,7 +197,7 @@ export default function OrdersPage() {
       setReconcilingOrderId(null);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to reconcile delivery weights.");
+      setError(err instanceof ApiError ? err.message : t.orders.reconcileError);
     } finally {
       setSavingReconcile(false);
     }
@@ -206,7 +214,7 @@ export default function OrdersPage() {
       await adminApi.markOrderPaid(orderId, paymentStatus, paymentMethod);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update payment status.");
+      setError(err instanceof ApiError ? err.message : t.orders.paymentUpdateError);
     } finally {
       setPayingOrderId(null);
     }
@@ -217,36 +225,34 @@ export default function OrdersPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#1B4332]">
-            {user.role === "Farmer" ? "Incoming Farm Orders" : "Consolidated Orders"}
+            {user.role === "Farmer" ? t.orders.farmerTitle : t.orders.buyerTitle}
           </h1>
           <p className="text-sm text-stone-500">
-            {user.role === "Farmer"
-              ? "Orders split from morning restaurant checkouts."
-              : "Multi-farmer checkouts grouped into one next-morning delivery with 1-click repeat ordering."}
+            {user.role === "Farmer" ? t.orders.farmerSubtitle : t.orders.buyerSubtitle}
           </p>
         </div>
         <Link
           href="/"
           className="rounded-xl border border-[#D4DFD7] bg-white px-4 py-2 text-sm font-semibold text-[#1B4332]"
         >
-          Browse Produce
+          {t.orders.browseProduce}
         </Link>
       </div>
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-          {error}
+          {error === "__LOAD_ERROR__" ? t.orders.loadError : error}
         </div>
       )}
 
       {loading ? (
         <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-stone-500">
-          Loading orders...
+          {t.orders.loadingOrders}
         </div>
       ) : user.role === "Farmer" ? (
         farmerOrders.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-8 text-center text-sm text-stone-500">
-            No incoming orders yet.
+            {t.orders.noFarmerOrders}
           </div>
         ) : (
           <div className="space-y-4">
@@ -258,22 +264,23 @@ export default function OrdersPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-[#1F2933]">
-                      Buyer: {order.restaurantName ?? "Restaurant"}
+                      {t.orders.buyerLabel} {order.restaurantName ?? t.orders.defaultRestaurant}
                     </p>
                     <p className="text-xs text-stone-500">
-                      Order #{order.id.slice(0, 8)} • Expires{" "}
-                      {new Date(order.expiresAt).toLocaleString()}
+                      {t.orders.orderPrefix}
+                      {order.id.slice(0, 8)} • {t.orders.expiresLabel}{" "}
+                      {new Date(order.expiresAt).toLocaleString(dateLocale)}
                     </p>
                   </div>
                   <span className="rounded-full bg-[#E9F5EE] px-3 py-1 text-xs font-semibold text-[#1B4332]">
-                    {order.status}
+                    {translateOrderStatus(order.status)}
                   </span>
                 </div>
                 <div className="mt-3 divide-y divide-[#F0F3F1] text-sm">
                   {order.items.map((item) => (
                     <div key={item.id} className="flex justify-between py-1.5">
                       <span>
-                        {item.productTitleSnapshot} ({item.estimatedWeightKg} kg ×{" "}
+                        {item.productTitleSnapshot} ({item.estimatedWeightKg} {t.common.kg} ×{" "}
                         {formatPrice(item.unitPriceApplied)})
                       </span>
                       <span className="font-semibold">
@@ -284,7 +291,7 @@ export default function OrdersPage() {
                 </div>
                 {order.disputeNote && (
                   <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
-                    <strong>Buyer Dispute Note:</strong> {order.disputeNote}
+                    <strong>{t.orders.buyerDisputeNote}</strong> {order.disputeNote}
                   </div>
                 )}
                 {order.status === "Pending" && (
@@ -295,7 +302,9 @@ export default function OrdersPage() {
                       onClick={() => void handleRespond(order.id, false)}
                       className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                     >
-                      {respondingId === order.id ? "Updating..." : "Reject & Restore Stock"}
+                      {respondingId === order.id
+                        ? t.common.updating
+                        : t.orders.rejectRestoreStock}
                     </button>
                     <button
                       type="button"
@@ -303,7 +312,7 @@ export default function OrdersPage() {
                       onClick={() => void handleRespond(order.id, true)}
                       className="rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
                     >
-                      {respondingId === order.id ? "Updating..." : "Accept Order"}
+                      {respondingId === order.id ? t.common.updating : t.orders.acceptOrder}
                     </button>
                   </div>
                 )}
@@ -311,14 +320,16 @@ export default function OrdersPage() {
                   <div className="mt-4 border-t border-[#F0F3F1] pt-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-stone-600">
-                        Self-Delivery (FarmerDelivery) — record scale weights on handover:
+                        {t.orders.selfDeliveryNote}
                       </span>
                       <button
                         type="button"
                         onClick={() => openFarmerReconcile(order)}
                         className="rounded-lg border border-[#1B4332] px-3 py-1.5 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
                       >
-                        {reconcilingOrderId === order.id ? "Close Form" : "Reconcile Weights"}
+                        {reconcilingOrderId === order.id
+                          ? t.orders.closeForm
+                          : t.orders.reconcileWeights}
                       </button>
                     </div>
                     {reconcilingOrderId === order.id && reconcileDrafts[order.id] && (
@@ -332,13 +343,15 @@ export default function OrdersPage() {
                               <p className="font-semibold text-[#1F2933]">
                                 {item.productTitleSnapshot}
                               </p>
-                              <p className="text-stone-500">Est: {item.estimatedWeightKg} kg</p>
+                              <p className="text-stone-500">
+                                {t.orders.estShort} {item.estimatedWeightKg} {t.common.kg}
+                              </p>
                             </div>
                             <input
                               type="number"
                               step="0.01"
                               min="0"
-                              placeholder="Actual kg"
+                              placeholder={t.orders.actualKgPlaceholder}
                               value={reconcileDrafts[order.id][idx]?.actualKg ?? ""}
                               onChange={(e) =>
                                 setReconcileDrafts((prev) => ({
@@ -354,7 +367,7 @@ export default function OrdersPage() {
                               type="number"
                               step="0.01"
                               min="0"
-                              placeholder="Rejected kg"
+                              placeholder={t.orders.rejectedKgPlaceholder}
                               value={reconcileDrafts[order.id][idx]?.rejectedKg ?? ""}
                               onChange={(e) =>
                                 setReconcileDrafts((prev) => ({
@@ -381,7 +394,7 @@ export default function OrdersPage() {
                               />
                               <input
                                 type="url"
-                                placeholder="Proof photo URL (optional)"
+                                placeholder={t.orders.proofUrlPlaceholder}
                                 value={reconcileDrafts[order.id][idx]?.proofUrl ?? ""}
                                 onChange={(e) =>
                                   setReconcileDrafts((prev) => ({
@@ -403,7 +416,9 @@ export default function OrdersPage() {
                             onClick={() => void handleSubmitFarmerReconcile(order)}
                             className="rounded-lg bg-[#1B4332] px-3.5 py-1.5 font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
                           >
-                            {savingReconcile ? "Saving..." : "Submit Reconciled Weights"}
+                            {savingReconcile
+                              ? t.common.saving
+                              : t.orders.submitReconciledWeights}
                           </button>
                         </div>
                       </div>
@@ -416,7 +431,7 @@ export default function OrdersPage() {
         )
       ) : groups.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-8 text-center text-sm text-stone-500">
-          You have not placed any consolidated orders yet.
+          {t.orders.noBuyerOrders}
         </div>
       ) : (
         <div className="space-y-5">
@@ -433,13 +448,14 @@ export default function OrdersPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0F3F1] pb-4">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#2D6A4F]">
-                      Scheduled Morning Delivery: {group.scheduledDeliveryDate}
+                      {t.orders.scheduledMorningDelivery} {group.scheduledDeliveryDate}
                     </p>
                     <h2 className="text-lg font-bold text-[#1B4332]">
-                      Checkout #{group.id.slice(0, 8)} — {formatPrice(grandTotalUsd)}
+                      {t.orders.checkoutPrefix}
+                      {group.id.slice(0, 8)} — {formatPrice(grandTotalUsd)}
                     </h2>
                     <p className="text-xs text-stone-500">
-                      Deliver to: {group.deliveryAddress} • Delivery Fee:{" "}
+                      {t.orders.deliverTo} {group.deliveryAddress} • {t.orders.deliveryFee}{" "}
                       {formatPrice(group.totalDeliveryFee)}
                     </p>
                   </div>
@@ -450,7 +466,7 @@ export default function OrdersPage() {
                       onClick={() => setInvoiceGroup(group)}
                       className="rounded-xl border border-[#1B4332] bg-white px-3.5 py-2 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
                     >
-                      Consolidated Invoice
+                      {t.orders.consolidatedInvoice}
                     </button>
                     <button
                       type="button"
@@ -458,7 +474,7 @@ export default function OrdersPage() {
                       onClick={() => void handleRepeat(group.id)}
                       className="rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-60"
                     >
-                      {repeatingId === group.id ? "Repeating..." : "1-Click Repeat Order"}
+                      {repeatingId === group.id ? t.orders.repeating : t.orders.repeatOrder}
                     </button>
                   </div>
                 </div>
@@ -478,7 +494,7 @@ export default function OrdersPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-[#1F2933]">
-                            {order.farmerName ?? "Farm"}
+                            {order.farmerName ?? t.orders.defaultFarm}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <span
@@ -490,7 +506,8 @@ export default function OrdersPage() {
                                     : "bg-stone-200 text-stone-700"
                               }`}
                             >
-                              {order.paymentMethod} • {order.paymentStatus}
+                              {translatePaymentMethod(order.paymentMethod)} •{" "}
+                              {translatePaymentStatus(order.paymentStatus)}
                             </span>
                             <span
                               className={`rounded-full px-2.5 py-0.5 font-semibold ${
@@ -500,7 +517,7 @@ export default function OrdersPage() {
                                   : "bg-[#D8F3DC] text-[#1B4332]"
                               }`}
                             >
-                              {order.status}
+                              {translateOrderStatus(order.status)}
                             </span>
                           </div>
                         </div>
@@ -522,12 +539,12 @@ export default function OrdersPage() {
                                   <span>
                                     {item.productTitleSnapshot} (
                                     {hasActual
-                                      ? `Actual ${item.actualDeliveredWeightKg} kg`
-                                      : `Est ${item.estimatedWeightKg} kg`}
+                                      ? `${t.orders.actualLabel} ${item.actualDeliveredWeightKg} ${t.common.kg}`
+                                      : `${t.orders.estLabel} ${item.estimatedWeightKg} ${t.common.kg}`}
                                     {(item.rejectedWeightKg ?? 0) > 0
-                                      ? `, Rej ${item.rejectedWeightKg} kg`
+                                      ? `, ${t.orders.rejLabel} ${item.rejectedWeightKg} ${t.common.kg}`
                                       : ""}{" "}
-                                    @ {formatPrice(item.unitPriceApplied)}/kg)
+                                    @ {formatPrice(item.unitPriceApplied)}/{t.common.kg})
                                   </span>
                                   <span className="font-semibold">
                                     {formatPrice(chargeableKg * item.unitPriceApplied)}
@@ -540,7 +557,7 @@ export default function OrdersPage() {
                                     rel="noreferrer"
                                     className="text-[11px] font-medium text-[#2D6A4F] underline"
                                   >
-                                    View delivery/scale proof
+                                    {t.orders.viewScaleProof}
                                   </a>
                                 )}
                               </div>
@@ -550,15 +567,16 @@ export default function OrdersPage() {
 
                         <div className="mt-2 flex justify-between border-t border-[#E2E8E4] pt-2 font-semibold text-[#1B4332]">
                           <span>
-                            Final Total (incl. {formatPrice(order.platformFeeAmount)} fee +{" "}
-                            {formatPrice(order.deliveryFeeAmount)} deliv.)
+                            {t.orders.finalTotalPrefix} {formatPrice(order.platformFeeAmount)}{" "}
+                            {t.orders.feeLabel} {formatPrice(order.deliveryFeeAmount)}{" "}
+                            {t.orders.delivLabel}
                           </span>
                           <span>{formatPrice(order.finalTotalAmount)}</span>
                         </div>
 
                         {order.disputeNote && (
                           <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] text-red-800">
-                            <strong>Dispute Note:</strong> {order.disputeNote}
+                            <strong>{t.orders.disputeNoteLabel}</strong> {order.disputeNote}
                           </div>
                         )}
 
@@ -566,13 +584,13 @@ export default function OrdersPage() {
                           <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
                             <p className="font-semibold text-amber-900">
                               {order.status === "Disputed"
-                                ? "Order disputed — approve updated weight once resolved."
-                                : "Weight variance (> ±10%) or rejected produce requires buyer sign-off."}
+                                ? t.orders.disputedPrompt
+                                : t.orders.variancePrompt}
                             </p>
                             {order.status === "DeliveredPendingApproval" && (
                               <input
                                 type="text"
-                                placeholder="Reason for dispute (optional if approving, e.g. 3kg bruised)"
+                                placeholder={t.orders.disputePlaceholder}
                                 value={disputeNotes[order.id] ?? ""}
                                 onChange={(e) =>
                                   setDisputeNotes((prev) => ({
@@ -590,7 +608,9 @@ export default function OrdersPage() {
                                 onClick={() => void handleConfirmReceipt(order.id, true)}
                                 className="rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
                               >
-                                {confirmingId === order.id ? "Saving..." : "Approve Final Weight"}
+                                {confirmingId === order.id
+                                  ? t.common.saving
+                                  : t.orders.approveFinalWeight}
                               </button>
                               {order.status === "DeliveredPendingApproval" && (
                                 <button
@@ -599,7 +619,7 @@ export default function OrdersPage() {
                                   onClick={() => void handleConfirmReceipt(order.id, false)}
                                   className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                                 >
-                                  Dispute Delivery
+                                  {t.orders.disputeDelivery}
                                 </button>
                               )}
                             </div>
@@ -618,7 +638,7 @@ export default function OrdersPage() {
                                   }
                                   className="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                                 >
-                                  Mark Paid (COD)
+                                  {t.orders.markPaidCod}
                                 </button>
                                 <button
                                   type="button"
@@ -628,7 +648,7 @@ export default function OrdersPage() {
                                   }
                                   className="rounded-lg border border-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
                                 >
-                                  Bank Transfer Paid
+                                  {t.orders.bankTransferPaid}
                                 </button>
                                 <button
                                   type="button"
@@ -638,7 +658,7 @@ export default function OrdersPage() {
                                   }
                                   className="rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50"
                                 >
-                                  Weekly Invoice Paid
+                                  {t.orders.weeklyInvoicePaid}
                                 </button>
                               </>
                             ) : (
@@ -648,7 +668,7 @@ export default function OrdersPage() {
                                 onClick={() => void handleSetPaymentStatus(order.id, "Unpaid")}
                                 className="rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold text-stone-600 hover:bg-stone-100 disabled:opacity-50"
                               >
-                                Revert to Unpaid
+                                {t.orders.revertUnpaid}
                               </button>
                             )}
                           </div>
@@ -670,14 +690,16 @@ export default function OrdersPage() {
             <div className="flex items-start justify-between border-b border-[#E2E8E4] pb-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#2D6A4F]">
-                  AgroMarket B2B Consolidated Statement
+                  {t.orders.invoiceEyebrow}
                 </p>
                 <h2 className="mt-1 text-xl font-bold text-[#1B4332]">
-                  Invoice #{invoiceGroup.id.slice(0, 8).toUpperCase()}
+                  {t.orders.invoiceTitlePrefix}
+                  {invoiceGroup.id.slice(0, 8).toUpperCase()}
                 </h2>
                 <p className="mt-0.5 text-xs text-stone-500">
-                  Scheduled Delivery: {invoiceGroup.scheduledDeliveryDate} • Issued{" "}
-                  {new Date(invoiceGroup.createdAt).toLocaleDateString()}
+                  {t.orders.invoiceScheduled} {invoiceGroup.scheduledDeliveryDate} •{" "}
+                  {t.orders.invoiceIssued}{" "}
+                  {new Date(invoiceGroup.createdAt).toLocaleDateString(dateLocale)}
                 </p>
               </div>
               <div className="flex gap-2">
@@ -686,41 +708,48 @@ export default function OrdersPage() {
                   onClick={() => window.print()}
                   className="rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D6A4F]"
                 >
-                  Print / Save PDF
+                  {t.orders.printSavePdf}
                 </button>
                 <button
                   type="button"
                   onClick={() => setInvoiceGroup(null)}
                   className="rounded-lg border border-[#D4DFD7] px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
                 >
-                  Close
+                  {t.common.close}
                 </button>
               </div>
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl bg-[#F7FAF8] p-4 text-xs sm:grid-cols-2">
               <div>
-                <p className="font-semibold text-[#1B4332]">Bill To (Restaurant Buyer)</p>
+                <p className="font-semibold text-[#1B4332]">{t.orders.billTo}</p>
                 <p className="mt-1 font-bold text-[#1F2933]">
                   {invoiceGroup.restaurantName ??
                     invoiceGroup.orders[0]?.restaurantName ??
-                    "Restaurant Buyer"}
+                    t.orders.restaurantBuyer}
                 </p>
                 {(invoiceGroup.restaurantTaxId ?? invoiceGroup.orders[0]?.restaurantTaxId) && (
                   <p className="text-stone-600">
-                    Tax ID (VOEN):{" "}
+                    {t.orders.taxIdLabel}{" "}
                     {invoiceGroup.restaurantTaxId ?? invoiceGroup.orders[0]?.restaurantTaxId}
                   </p>
                 )}
-                <p className="text-stone-600">Address: {invoiceGroup.deliveryAddress}</p>
+                <p className="text-stone-600">
+                  {t.orders.addressLabel} {invoiceGroup.deliveryAddress}
+                </p>
               </div>
               <div className="sm:text-right">
-                <p className="font-semibold text-[#1B4332]">Settlement Summary</p>
+                <p className="font-semibold text-[#1B4332]">{t.orders.settlementSummary}</p>
                 <p className="mt-1 text-stone-600">
-                  Method: <strong>{invoiceGroup.orders[0]?.paymentMethod ?? "COD"}</strong>
+                  {t.orders.methodLabel}{" "}
+                  <strong>
+                    {invoiceGroup.orders[0]
+                      ? translatePaymentMethod(invoiceGroup.orders[0].paymentMethod)
+                      : "COD"}
+                  </strong>
                 </p>
                 <p className="text-stone-600">
-                  Active Farm Sub-Orders:{" "}
+                  {t.orders.activeSubOrders}{" "}
                   <strong>
                     {invoiceGroup.orders.filter((o) => o.status !== "Cancelled").length}
                   </strong>
@@ -739,26 +768,28 @@ export default function OrdersPage() {
                     <div className="flex flex-wrap items-center justify-between border-b border-[#F0F3F1] pb-2">
                       <div>
                         <span className="font-bold text-[#1F2933]">
-                          Supplier: {order.farmerName ?? "Verified Farm"}
+                          {t.orders.supplierLabel} {order.farmerName ?? t.orders.verifiedFarm}
                         </span>
                         {order.farmerTaxId && (
                           <span className="ml-2 text-stone-500">
-                            (VOEN: {order.farmerTaxId})
+                            ({t.orders.voenShort}: {order.farmerTaxId})
                           </span>
                         )}
                       </div>
                       <span className="text-stone-500">
-                        Order #{order.id.slice(0, 8)} • {order.status} ({order.paymentStatus})
+                        {t.orders.orderPrefix}
+                        {order.id.slice(0, 8)} • {translateOrderStatus(order.status)} (
+                        {translatePaymentStatus(order.paymentStatus)})
                       </span>
                     </div>
 
                     <table className="mt-2 w-full text-left">
                       <thead className="text-[11px] uppercase text-stone-500">
                         <tr>
-                          <th className="py-1">Item</th>
-                          <th className="py-1 text-right">Est / Chargeable kg</th>
-                          <th className="py-1 text-right">Unit Price</th>
-                          <th className="py-1 text-right">Line Total</th>
+                          <th className="py-1">{t.orders.itemCol}</th>
+                          <th className="py-1 text-right">{t.orders.estChargeableCol}</th>
+                          <th className="py-1 text-right">{t.orders.unitPriceCol}</th>
+                          <th className="py-1 text-right">{t.orders.lineTotalCol}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#F0F3F1]">
@@ -777,11 +808,13 @@ export default function OrdersPage() {
                                 {item.productTitleSnapshot}
                               </td>
                               <td className="py-1.5 text-right text-stone-600">
-                                {item.estimatedWeightKg} kg →{" "}
-                                <strong>{chargeableKg.toFixed(2)} kg</strong>
+                                {item.estimatedWeightKg} {t.common.kg} →{" "}
+                                <strong>
+                                  {chargeableKg.toFixed(2)} {t.common.kg}
+                                </strong>
                               </td>
                               <td className="py-1.5 text-right text-stone-600">
-                                {formatPrice(item.unitPriceApplied)}/kg
+                                {formatPrice(item.unitPriceApplied)}/{t.common.kg}
                               </td>
                               <td className="py-1.5 text-right font-semibold">
                                 {formatPrice(chargeableKg * item.unitPriceApplied)}
@@ -794,11 +827,11 @@ export default function OrdersPage() {
 
                     <div className="mt-2 flex flex-wrap justify-between border-t border-[#F0F3F1] pt-2 text-[11px] text-stone-600">
                       <span>
-                        Platform Fee: {formatPrice(order.platformFeeAmount)} • Split Delivery Fee:{" "}
-                        {formatPrice(order.deliveryFeeAmount)}
+                        {t.orders.platformFeeLabel} {formatPrice(order.platformFeeAmount)} •{" "}
+                        {t.orders.splitDeliveryFeeLabel} {formatPrice(order.deliveryFeeAmount)}
                       </span>
                       <span className="font-bold text-[#1B4332]">
-                        Sub-Order Total: {formatPrice(order.finalTotalAmount)}
+                        {t.orders.subOrderTotalLabel} {formatPrice(order.finalTotalAmount)}
                       </span>
                     </div>
                   </div>
@@ -806,7 +839,7 @@ export default function OrdersPage() {
             </div>
 
             <div className="mt-5 flex items-center justify-between border-t border-[#DCE6DF] pt-4 text-base font-bold text-[#1B4332]">
-              <span>Consolidated Grand Total</span>
+              <span>{t.orders.consolidatedGrandTotal}</span>
               <span>
                 {formatPrice(
                   invoiceGroup.orders

@@ -4,10 +4,12 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiError, authApi, profileApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useLanguage } from "@/lib/i18n";
 import type { ProfileResponse, TelegramDeepLinkResponse } from "@/lib/types";
 
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth();
+  const { t, translateRole } = useLanguage();
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -39,12 +41,12 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-[#DCE6DF] bg-white p-6 text-center">
-        <p className="font-semibold">Please sign in to manage your business profile.</p>
+        <p className="font-semibold">{t.profile.signInPrompt}</p>
         <Link
           href="/login"
           className="mt-4 inline-block rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white"
         >
-          Sign in with OTP
+          {t.common.signInOtp}
         </Link>
       </div>
     );
@@ -66,9 +68,9 @@ export default function ProfilePage() {
       });
       setProfile(updated);
       await refreshUser();
-      setMessage("Business profile saved.");
+      setMessage(t.profile.savedMessage);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to save profile.");
+      setError(err instanceof ApiError ? err.message : t.profile.saveError);
     } finally {
       setSaving(false);
     }
@@ -80,7 +82,7 @@ export default function ProfilePage() {
       const link = await authApi.telegramDeepLink();
       setTelegramLink(link);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create Telegram deep-link.");
+      setError(err instanceof ApiError ? err.message : t.profile.telegramError);
     }
   }
 
@@ -89,9 +91,9 @@ export default function ProfilePage() {
       <div className="rounded-2xl border border-[#DCE6DF] bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-2xl font-bold text-[#1B4332]">Business Profile</h1>
+            <h1 className="text-2xl font-bold text-[#1B4332]">{t.profile.title}</h1>
             <p className="text-sm text-stone-500">
-              {user.phoneNumber} • Role: <strong>{user.role}</strong>
+              {user.phoneNumber} • {t.profile.roleLabel} <strong>{translateRole(user.role)}</strong>
             </p>
           </div>
           <span
@@ -101,7 +103,7 @@ export default function ProfilePage() {
                 : "bg-amber-100 text-amber-800"
             }`}
           >
-            {user.isVerified ? "Verified Account" : "Pending Admin Verification"}
+            {user.isVerified ? t.profile.verifiedAccount : t.profile.pendingVerification}
           </span>
         </div>
 
@@ -118,7 +120,7 @@ export default function ProfilePage() {
 
         <form onSubmit={handleSave} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold text-stone-700">Contact Name</label>
+            <label className="block text-xs font-semibold text-stone-700">{t.profile.contactName}</label>
             <input
               type="text"
               value={fullName}
@@ -128,31 +130,31 @@ export default function ProfilePage() {
           </div>
           <div>
             <label className="block text-xs font-semibold text-stone-700">
-              Farm / Restaurant Name *
+              {t.profile.businessName}
             </label>
             <input
               type="text"
               required
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
-              placeholder="e.g. Baku Bistro or Quba Orchards"
+              placeholder={t.profile.businessNamePlaceholder}
               className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-700">Region *</label>
+            <label className="block text-xs font-semibold text-stone-700">{t.profile.region}</label>
             <input
               type="text"
               required
               value={region}
               onChange={(e) => setRegion(e.target.value)}
-              placeholder="e.g. Baku, Quba, Lankaran"
+              placeholder={t.profile.regionPlaceholder}
               className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-stone-700">
-              Preferred Delivery Window
+              {t.profile.preferredDeliveryWindow}
             </label>
             <input
               type="text"
@@ -163,7 +165,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-stone-700">Full Address *</label>
+            <label className="block text-xs font-semibold text-stone-700">{t.profile.fullAddress}</label>
             <input
               type="text"
               required
@@ -173,7 +175,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-700">Tax ID (VOEN)</label>
+            <label className="block text-xs font-semibold text-stone-700">{t.profile.taxId}</label>
             <input
               type="text"
               value={taxId}
@@ -187,7 +189,7 @@ export default function ProfilePage() {
               disabled={saving}
               className="w-full rounded-xl bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-60 sm:w-auto sm:px-6"
             >
-              {saving ? "Saving..." : "Save Profile"}
+              {saving ? t.common.saving : t.profile.saveProfile}
             </button>
           </div>
         </form>
@@ -195,11 +197,11 @@ export default function ProfilePage() {
 
       {/* Telegram Notification Linking */}
       <div className="rounded-2xl border border-[#DCE6DF] bg-white p-6 shadow-xs">
-        <h2 className="text-lg font-bold text-[#1B4332]">Telegram Order Alerts</h2>
+        <h2 className="text-lg font-bold text-[#1B4332]">{t.profile.telegramTitle}</h2>
         <p className="mt-1 text-sm text-stone-600">
           {profile?.telegramChatId
-            ? `Linked to Telegram chat ID ${profile.telegramChatId}.`
-            : "Link your Telegram account to receive instant morning order alerts and inline [Accept] / [Reject] buttons."}
+            ? `${t.profile.telegramLinkedPrefix} ${profile.telegramChatId}${t.profile.telegramLinkedSuffix}`
+            : t.profile.telegramUnlinked}
         </p>
 
         <button
@@ -207,12 +209,12 @@ export default function ProfilePage() {
           onClick={handleGenerateTelegramLink}
           className="mt-4 rounded-xl border border-[#1B4332] px-4 py-2 text-sm font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
         >
-          Generate Telegram Deep-Link
+          {t.profile.generateTelegramLink}
         </button>
 
         {telegramLink && (
           <div className="mt-4 rounded-xl bg-[#F7FAF8] p-4 text-xs">
-            <p className="font-semibold text-[#1B4332]">Deep-Link URL (valid 15 min):</p>
+            <p className="font-semibold text-[#1B4332]">{t.profile.deepLinkLabel}</p>
             <a
               href={telegramLink.deepLinkUrl}
               target="_blank"

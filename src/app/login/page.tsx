@@ -4,10 +4,12 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useLanguage } from "@/lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
   const { applyAuthResponse } = useAuth();
+  const { t } = useLanguage();
 
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [phoneNumber, setPhoneNumber] = useState("+994");
@@ -29,7 +31,7 @@ export default function LoginPage() {
       if (res.devOtpCode) setCode(res.devOtpCode);
       setStep("otp");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to send OTP.");
+      setError(err instanceof ApiError ? err.message : t.login.sendOtpError);
     } finally {
       setSubmitting(false);
     }
@@ -51,7 +53,7 @@ export default function LoginPage() {
       else if (res.user.role === "Farmer") router.push("/farmer");
       else router.push("/");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "OTP verification failed.");
+      setError(err instanceof ApiError ? err.message : t.login.verifyOtpError);
     } finally {
       setSubmitting(false);
     }
@@ -61,13 +63,13 @@ export default function LoginPage() {
     <div className="mx-auto max-w-md py-8">
       <div className="rounded-2xl border border-[#DCE6DF] bg-white p-6 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#2D6A4F]">
-          Passwordless Access
+          {t.login.eyebrow}
         </p>
         <h1 className="mt-1 text-2xl font-bold text-[#1B4332]">
-          {step === "phone" ? "Sign in or Register" : "Enter 6-Digit OTP"}
+          {step === "phone" ? t.login.titlePhone : t.login.titleOtp}
         </h1>
         <p className="mt-1 text-sm text-stone-600">
-          Use your phone number to access restaurant procurement, farmer inventory, or admin dispatch.
+          {t.login.subtitle}
         </p>
 
         {error && (
@@ -80,7 +82,7 @@ export default function LoginPage() {
           <form onSubmit={handleSendOtp} className="mt-5 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-stone-700">
-                Account Type (for new users)
+                {t.login.accountTypeLabel}
               </label>
               <div className="mt-1.5 grid grid-cols-2 gap-2">
                 {(["Restaurant", "Farmer"] as const).map((r) => (
@@ -94,7 +96,7 @@ export default function LoginPage() {
                         : "border-[#D4DFD7] bg-white text-stone-600"
                     }`}
                   >
-                    {r === "Restaurant" ? "Restaurant / Cafe" : "Local Farmer"}
+                    {r === "Restaurant" ? t.login.roleRestaurant : t.login.roleFarmer}
                   </button>
                 ))}
               </div>
@@ -102,11 +104,11 @@ export default function LoginPage() {
 
             <div>
               <label className="block text-xs font-semibold text-stone-700">
-                Full Name (optional for returning users)
+                {t.login.fullNameLabel}
               </label>
               <input
                 type="text"
-                placeholder="e.g. Leyla Mammadova"
+                placeholder={t.login.fullNamePlaceholder}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2.5 text-sm focus:border-[#1B4332] focus:outline-none"
@@ -115,7 +117,7 @@ export default function LoginPage() {
 
             <div>
               <label className="block text-xs font-semibold text-stone-700">
-                Phone Number (E.164)
+                {t.login.phoneLabel}
               </label>
               <input
                 type="tel"
@@ -132,20 +134,20 @@ export default function LoginPage() {
               disabled={submitting}
               className="w-full rounded-xl bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-60"
             >
-              {submitting ? "Sending OTP..." : "Send Verification Code"}
+              {submitting ? t.login.sendingOtp : t.login.sendOtp}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
             {devHint && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                <strong>Development OTP:</strong> <span className="font-mono">{devHint}</span>
+                <strong>{t.login.devOtpLabel}</strong> <span className="font-mono">{devHint}</span>
               </div>
             )}
 
             <div>
               <label className="block text-xs font-semibold text-stone-700">
-                Verification Code sent to {phoneNumber}
+                {t.login.codeSentPrefix} {phoneNumber}
               </label>
               <input
                 type="text"
@@ -164,14 +166,14 @@ export default function LoginPage() {
                 onClick={() => setStep("phone")}
                 className="rounded-xl border border-[#D4DFD7] px-4 py-2.5 text-sm font-medium text-stone-700"
               >
-                Back
+                {t.login.back}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
                 className="flex-1 rounded-xl bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-60"
               >
-                {submitting ? "Verifying..." : "Verify & Continue"}
+                {submitting ? t.login.verifying : t.login.verifyContinue}
               </button>
             </div>
           </form>

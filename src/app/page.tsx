@@ -7,6 +7,7 @@ import { ordersApi, productsApi, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { computeEffectiveUnitPrice, useCart } from "@/lib/cart";
 import { useCurrency } from "@/lib/currency";
+import { useLanguage } from "@/lib/i18n";
 import type { FulfillmentType, PaymentMethod, Product } from "@/lib/types";
 
 const CATEGORIES = ["", "Tomatoes", "Cucumbers", "Potatoes", "Greens", "Fruits", "Onions"];
@@ -28,6 +29,12 @@ export default function CatalogPage() {
   const { items, farmerGroups, totalKg, subtotal, addItem, updateQuantity, removeItem, clearCart } =
     useCart();
   const { formatPrice } = useCurrency();
+  const {
+    t,
+    translateCategory,
+    translateFulfillmentType,
+    translatePaymentMethod,
+  } = useLanguage();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
@@ -66,7 +73,7 @@ export default function CatalogPage() {
       clearCart();
       router.push("/orders");
     } catch (err) {
-      setCheckoutError(err instanceof ApiError ? err.message : "Checkout failed.");
+      setCheckoutError(err instanceof ApiError ? err.message : t.catalog.checkoutError);
     } finally {
       setCheckingOut(false);
     }
@@ -100,7 +107,7 @@ export default function CatalogPage() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof ApiError ? err.message : "Failed to load produce catalog.");
+        setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -118,13 +125,13 @@ export default function CatalogPage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#95D5B2]">
-                First-Hand Farm-Gate Prices • Direct From Regional Producers
+                {t.catalog.heroEyebrow}
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-                Buy Direct at First-Hand Farmer Prices
+                {t.catalog.heroTitle}
               </h1>
               <p className="mt-1.5 text-sm text-[#D8F3DC]">
-                Zero middleman markup — pay the exact farm-gate wholesale price farmers sell at the field/orchard gate, delivered in one consolidated morning Milk-Run (06:00–10:00).
+                {t.catalog.heroSubtitle}
               </p>
             </div>
             {!user && (
@@ -132,7 +139,7 @@ export default function CatalogPage() {
                 href="/login"
                 className="rounded-xl bg-[#52B788] px-4 py-2.5 text-sm font-semibold text-[#081C15] hover:bg-[#74C69D]"
               >
-                Sign in with Phone OTP
+                {t.catalog.heroSignIn}
               </Link>
             )}
           </div>
@@ -143,7 +150,7 @@ export default function CatalogPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <input
               type="text"
-              placeholder="Search tomatoes, farm..."
+              placeholder={t.catalog.searchPlaceholder}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -153,7 +160,7 @@ export default function CatalogPage() {
             />
             <input
               type="text"
-              placeholder="Region (e.g. Quba, Zira)"
+              placeholder={t.catalog.regionPlaceholder}
               value={region}
               onChange={(e) => {
                 setRegion(e.target.value);
@@ -171,7 +178,7 @@ export default function CatalogPage() {
                 }}
                 className="h-4 w-4 accent-[#1B4332]"
               />
-              <span>Organic only</span>
+              <span>{t.catalog.organicOnly}</span>
             </label>
           </div>
 
@@ -190,7 +197,7 @@ export default function CatalogPage() {
                     : "bg-[#F1F5F2] text-[#1F2933] hover:bg-[#D8F3DC]"
                 }`}
               >
-                {cat || "All Categories"}
+                {translateCategory(cat)}
               </button>
             ))}
           </div>
@@ -198,7 +205,7 @@ export default function CatalogPage() {
 
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            {error}
+            {error === "__LOAD_ERROR__" ? t.catalog.loadError : error}
           </div>
         )}
 
@@ -214,14 +221,14 @@ export default function CatalogPage() {
         ) : products.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-10 text-center">
             <p className="text-base font-semibold text-[#1F2933]">
-              No active produce listings match your filters.
+              {t.catalog.emptyTitle}
             </p>
             <p className="mt-1 text-sm text-stone-500">
-              Verified farmers can publish daily harvest listings from the{" "}
+              {t.catalog.emptySubtitlePrefix}
               <Link href="/farmer" className="font-semibold text-[#1B4332] underline">
-                Farmer Hub
+                {t.catalog.emptySubtitleLink}
               </Link>
-              .
+              {t.catalog.emptySubtitleSuffix}
             </p>
           </div>
         ) : (
@@ -254,33 +261,39 @@ export default function CatalogPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <span className="inline-block rounded-full bg-[#E9F5EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1B4332]">
-                          {product.category}
+                          {translateCategory(product.category)}
                         </span>
                         {product.metadata.isOrganic && (
                           <span className="ml-1.5 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                            Organic
+                            {t.catalog.organicBadge}
                           </span>
                         )}
                         <h2 className="mt-2 text-lg font-bold text-[#1F2933]">
                           {product.title}
                         </h2>
                         <p className="text-xs text-stone-500">
-                          {product.farmer?.businessName || product.farmer?.fullName || "Local Farm"}
+                          {product.farmer?.businessName ||
+                            product.farmer?.fullName ||
+                            t.catalog.localFarm}
                           {product.farmer?.region ? ` • ${product.farmer.region}` : ""}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="whitespace-nowrap text-xl font-bold text-[#1B4332]">
                           {formatPrice(unitPrice)}
-                          <span className="text-xs font-normal text-stone-500">/kg</span>
+                          <span className="text-xs font-normal text-stone-500">
+                            /{t.common.kg}
+                          </span>
                         </p>
                         {unitPrice < product.basePricePerKg ? (
                           <p className="whitespace-nowrap text-[11px] font-medium text-emerald-700">
-                            Tier applied (base {formatPrice(product.basePricePerKg)})
+                            {t.catalog.tierAppliedPrefix}
+                            {formatPrice(product.basePricePerKg)}
+                            {t.catalog.tierAppliedSuffix}
                           </p>
                         ) : (
                           <p className="whitespace-nowrap text-[11px] text-stone-400">
-                            Farm-gate rate
+                            {t.catalog.farmGateRate}
                           </p>
                         )}
                       </div>
@@ -294,14 +307,20 @@ export default function CatalogPage() {
 
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-stone-600">
                       <span className="rounded-md bg-stone-100 px-2 py-1">
-                        Stock: <strong>{product.availableStockKg} kg</strong>
+                        {t.catalog.stockLabel}{" "}
+                        <strong>
+                          {product.availableStockKg} {t.common.kg}
+                        </strong>
                       </span>
                       <span className="rounded-md bg-stone-100 px-2 py-1">
-                        Min order: <strong>{product.minOrderKg} kg</strong>
+                        {t.catalog.minOrderLabel}{" "}
+                        <strong>
+                          {product.minOrderKg} {t.common.kg}
+                        </strong>
                       </span>
                       {product.metadata.grade && (
                         <span className="rounded-md bg-stone-100 px-2 py-1">
-                          Grade: {product.metadata.grade}
+                          {t.catalog.gradeLabel} {product.metadata.grade}
                         </span>
                       )}
                       {product.metadata.packaging && (
@@ -314,7 +333,7 @@ export default function CatalogPage() {
                     {product.priceTiers.length > 0 && (
                       <div className="mt-3 rounded-xl bg-[#F7FAF8] p-2.5 text-xs">
                         <p className="font-semibold text-[#1B4332]">
-                          Bulk Farm-Gate Volume Tiers
+                          {t.catalog.bulkTiersTitle}
                         </p>
                         <div className="mt-1 flex flex-wrap gap-2">
                           {product.priceTiers.map((tier, idx) => (
@@ -322,8 +341,10 @@ export default function CatalogPage() {
                               key={tier.id ?? idx}
                               className="whitespace-nowrap rounded border border-[#D4DFD7] bg-white px-2 py-0.5"
                             >
-                              {tier.minQuantityKg}+ kg →{" "}
-                              <strong>{formatPrice(tier.pricePerKg)}/kg</strong>
+                              {tier.minQuantityKg}+ {t.common.kg} →{" "}
+                              <strong>
+                                {formatPrice(tier.pricePerKg)}/{t.common.kg}
+                              </strong>
                             </span>
                           ))}
                         </div>
@@ -347,14 +368,14 @@ export default function CatalogPage() {
                       disabled={outOfStock}
                       className="w-24 rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm font-medium focus:border-[#1B4332] focus:outline-none"
                     />
-                    <span className="text-xs text-stone-500">kg</span>
+                    <span className="text-xs text-stone-500">{t.common.kg}</span>
                     <button
                       type="button"
                       disabled={outOfStock}
                       onClick={() => addItem(product, selectedQty)}
                       className="ml-auto rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:cursor-not-allowed disabled:bg-stone-300"
                     >
-                      {outOfStock ? "Out of stock" : "Add to Cart"}
+                      {outOfStock ? t.catalog.outOfStock : t.catalog.addToCart}
                     </button>
                   </div>
                 </article>
@@ -366,7 +387,8 @@ export default function CatalogPage() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between rounded-2xl border border-[#E2E8E4] bg-white px-4 py-3 text-xs">
             <span className="text-stone-600">
-              Page <strong>{page}</strong> of <strong>{totalPages}</strong> ({totalCount} listings)
+              {t.catalog.pageLabel} <strong>{page}</strong> {t.catalog.ofLabel}{" "}
+              <strong>{totalPages}</strong> ({totalCount} {t.catalog.listingsSuffix})
             </span>
             <div className="flex gap-2">
               <button
@@ -375,7 +397,7 @@ export default function CatalogPage() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="rounded-lg border border-[#D4DFD7] px-3 py-1.5 font-semibold text-[#1B4332] disabled:opacity-40"
               >
-                Previous
+                {t.catalog.previous}
               </button>
               <button
                 type="button"
@@ -383,7 +405,7 @@ export default function CatalogPage() {
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="rounded-lg border border-[#D4DFD7] px-3 py-1.5 font-semibold text-[#1B4332] disabled:opacity-40"
               >
-                Next
+                {t.catalog.next}
               </button>
             </div>
           </div>
@@ -396,17 +418,23 @@ export default function CatalogPage() {
           <div className="flex items-start justify-between gap-2 border-b border-[#F0F3F1] pb-3.5">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-[#1B4332]">Morning Cart</h2>
+                <h2 className="text-lg font-bold text-[#1B4332]">{t.catalog.cartTitle}</h2>
                 {items.length > 0 && (
                   <span className="whitespace-nowrap rounded-full bg-[#D8F3DC] px-2.5 py-0.5 text-xs font-bold text-[#1B4332]">
-                    {items.length} {items.length === 1 ? "item" : "items"} • {totalKg} kg
+                    {items.length}{" "}
+                    {items.length === 1 ? t.catalog.itemSingular : t.catalog.itemPlural} •{" "}
+                    {totalKg} {t.common.kg}
                   </span>
                 )}
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
                 {farmerGroups.length === 0
-                  ? "Multi-farmer orders group into 1 morning delivery"
-                  : `${farmerGroups.length} farm${farmerGroups.length > 1 ? "s" : ""} → 1 consolidated milk-run`}
+                  ? t.catalog.cartEmptyHint
+                  : `${farmerGroups.length} ${
+                      farmerGroups.length > 1
+                        ? t.catalog.cartFarmPlural
+                        : t.catalog.cartFarmSingle
+                    }`}
               </p>
             </div>
             {items.length > 0 && (
@@ -415,14 +443,14 @@ export default function CatalogPage() {
                 onClick={clearCart}
                 className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
               >
-                Clear all
+                {t.catalog.clearAll}
               </button>
             )}
           </div>
 
           {items.length === 0 ? (
             <div className="py-10 text-center text-sm text-stone-500">
-              Add produce from verified farms to preview your consolidated morning order.
+              {t.catalog.cartEmptyBody}
             </div>
           ) : (
             <div className="mt-4 space-y-3.5">
@@ -454,7 +482,7 @@ export default function CatalogPage() {
                             type="button"
                             onClick={() => removeItem(item.product.id)}
                             className="shrink-0 rounded px-1 text-stone-400 hover:bg-red-50 hover:text-red-600"
-                            title="Remove item"
+                            title={t.catalog.removeItemTitle}
                           >
                             ✕
                           </button>
@@ -462,7 +490,7 @@ export default function CatalogPage() {
 
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span className="whitespace-nowrap text-stone-500">
-                            {formatPrice(item.unitPrice)}/kg
+                            {formatPrice(item.unitPrice)}/{t.common.kg}
                           </span>
 
                           <div className="flex items-center gap-1.5">
@@ -479,7 +507,7 @@ export default function CatalogPage() {
                               }
                               className="w-16 rounded-lg border border-[#D4DFD7] px-2 py-1 text-right font-semibold text-[#1F2933] focus:border-[#1B4332] focus:outline-none"
                             />
-                            <span className="text-stone-500">kg</span>
+                            <span className="text-stone-500">{t.common.kg}</span>
                           </div>
 
                           <span className="whitespace-nowrap font-bold text-[#1B4332]">
@@ -494,25 +522,25 @@ export default function CatalogPage() {
 
               <div className="space-y-3 border-t border-[#E2E8E4] pt-4 text-sm">
                 <div className="flex items-center justify-between text-xs text-stone-600">
-                  <span>Total Weight</span>
+                  <span>{t.catalog.totalWeight}</span>
                   <span className="whitespace-nowrap font-semibold text-[#1F2933]">
-                    {totalKg} kg
+                    {totalKg} {t.common.kg}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-base font-bold text-[#1B4332]">
-                  <span>Estimated Produce Subtotal</span>
+                  <span>{t.catalog.estimatedSubtotal}</span>
                   <span className="whitespace-nowrap">{formatPrice(subtotal)}</span>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-stone-700">
-                    Delivery Address (optional if saved in profile)
+                    {t.catalog.deliveryAddressLabel}
                   </label>
                   <input
                     type="text"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="Use saved Business Profile address"
+                    placeholder={t.catalog.deliveryAddressPlaceholder}
                     className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-xs"
                   />
                 </div>
@@ -520,21 +548,27 @@ export default function CatalogPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-semibold text-stone-700">
-                      Fulfillment
+                      {t.catalog.fulfillmentLabel}
                     </label>
                     <select
                       value={fulfillmentType}
                       onChange={(e) => setFulfillmentType(e.target.value as FulfillmentType)}
                       className="mt-1 w-full rounded-xl border border-[#D4DFD7] bg-white px-2.5 py-2 text-xs"
                     >
-                      <option value="PlatformCourier">Morning Milk-Run</option>
-                      <option value="FarmerDelivery">Farmer Delivery</option>
-                      <option value="BuyerPickup">Buyer Pickup (Free)</option>
+                      <option value="PlatformCourier">
+                        {translateFulfillmentType("PlatformCourier")}
+                      </option>
+                      <option value="FarmerDelivery">
+                        {translateFulfillmentType("FarmerDelivery")}
+                      </option>
+                      <option value="BuyerPickup">
+                        {translateFulfillmentType("BuyerPickup")}
+                      </option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-stone-700">
-                      Delivery Date
+                      {t.catalog.deliveryDateLabel}
                     </label>
                     <input
                       type="date"
@@ -547,16 +581,22 @@ export default function CatalogPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-stone-700">
-                    Payment Method
+                    {t.catalog.paymentMethodLabel}
                   </label>
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
                     className="mt-1 w-full rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-xs"
                   >
-                    <option value="CashOnDelivery">Cash on Delivery (COD)</option>
-                    <option value="BankTransfer">Bank Transfer on Handover</option>
-                    <option value="WeeklyInvoice">Weekly Consolidated Invoice</option>
+                    <option value="CashOnDelivery">
+                      {translatePaymentMethod("CashOnDelivery")}
+                    </option>
+                    <option value="BankTransfer">
+                      {translatePaymentMethod("BankTransfer")}
+                    </option>
+                    <option value="WeeklyInvoice">
+                      {translatePaymentMethod("WeeklyInvoice")}
+                    </option>
                   </select>
                 </div>
 
@@ -573,10 +613,10 @@ export default function CatalogPage() {
                   className="w-full rounded-xl bg-[#1B4332] py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-60"
                 >
                   {checkingOut
-                    ? "Placing Consolidated Order..."
+                    ? t.catalog.placingOrder
                     : user
-                      ? "Place Consolidated Order"
-                      : "Sign in to Checkout"}
+                      ? t.catalog.placeOrder
+                      : t.catalog.signInToCheckout}
                 </button>
               </div>
             </div>
