@@ -9,12 +9,29 @@ import React, {
 } from "react";
 import type {
   DeliveryRunStatus,
+  FraudAlertSeverity,
+  FraudAlertStatus,
   FulfillmentType,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  ReviewModerationStatus,
+  StockMovementType,
   UserRole,
 } from "./types";
+import {
+  localizeAlertSeverity,
+  localizeAlertStatus,
+  localizeFarmName,
+  localizeGrade,
+  localizeHighlightBadge,
+  localizeModerationStatus,
+  localizePackaging,
+  localizeProductDescription,
+  localizeProductTitle,
+  localizeRegion,
+  localizeStockMovementType,
+} from "./localize";
 
 export type LanguageCode = "en" | "az";
 
@@ -517,7 +534,9 @@ const en = {
     autoPausedBadge: "Auto-Paused",
     outOfStockBadge: "Out of Stock",
     lowStockThresholdLabel: "Low-stock alert (kg)",
+    lowStockThresholdPlaceholder: "Auto (2× min)",
     dailyAutoRestockLabel: "Daily harvest auto-restock (kg)",
+    dailyAutoRestockPlaceholder: "Optional",
     autoPauseLabel: "Auto-pause when stock < min order",
     stockHistoryButton: "Stock History",
     closeHistoryButton: "Hide History",
@@ -1011,7 +1030,9 @@ const az: Translations = {
     autoPausedBadge: "Avto-Dayandırılıb",
     outOfStockBadge: "Stokda Yoxdur",
     lowStockThresholdLabel: "Az stok xəbərdarlığı (kq)",
+    lowStockThresholdPlaceholder: "Avto (2× min)",
     dailyAutoRestockLabel: "Gündəlik avto-yenilənmə (kq)",
+    dailyAutoRestockPlaceholder: "İstəyə bağlı",
     autoPauseLabel: "Stok < min. sifariş olduqda avto-dayandır",
     stockHistoryButton: "Stok Tarixçəsi",
     closeHistoryButton: "Tarixçəni Gizlət",
@@ -1053,6 +1074,17 @@ interface LanguageContextValue {
   translateFulfillmentType: (type: FulfillmentType) => string;
   translatePaymentMethod: (method: PaymentMethod) => string;
   translatePaymentStatus: (status: PaymentStatus) => string;
+  translateProductTitle: (title: string) => string;
+  translateProductDescription: (title: string, description: string | null) => string | null;
+  translateFarmName: (name: string | null | undefined) => string;
+  translateRegion: (region: string | null | undefined) => string;
+  translateHighlightBadge: (badge: string | null | undefined) => string;
+  translateGrade: (grade: string | null | undefined) => string;
+  translatePackaging: (packaging: string | null | undefined) => string;
+  translateStockMovementType: (type: StockMovementType) => string;
+  translateAlertStatus: (status: FraudAlertStatus) => string;
+  translateAlertSeverity: (severity: FraudAlertSeverity) => string;
+  translateModerationStatus: (status: ReviewModerationStatus) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -1113,6 +1145,62 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [t]
   );
 
+  const translateProductTitle = useCallback(
+    (title: string) => localizeProductTitle(title, lang),
+    [lang]
+  );
+
+  const translateProductDescription = useCallback(
+    (title: string, description: string | null) =>
+      localizeProductDescription(title, description, lang),
+    [lang]
+  );
+
+  const translateFarmName = useCallback(
+    (name: string | null | undefined) => localizeFarmName(name, lang),
+    [lang]
+  );
+
+  const translateRegion = useCallback(
+    (region: string | null | undefined) => localizeRegion(region, lang),
+    [lang]
+  );
+
+  const translateHighlightBadge = useCallback(
+    (badge: string | null | undefined) => localizeHighlightBadge(badge, lang),
+    [lang]
+  );
+
+  const translateGrade = useCallback(
+    (grade: string | null | undefined) => localizeGrade(grade, lang),
+    [lang]
+  );
+
+  const translatePackaging = useCallback(
+    (packaging: string | null | undefined) => localizePackaging(packaging, lang),
+    [lang]
+  );
+
+  const translateStockMovementType = useCallback(
+    (type: StockMovementType) => localizeStockMovementType(type, lang),
+    [lang]
+  );
+
+  const translateAlertStatus = useCallback(
+    (status: FraudAlertStatus) => localizeAlertStatus(status, lang),
+    [lang]
+  );
+
+  const translateAlertSeverity = useCallback(
+    (severity: FraudAlertSeverity) => localizeAlertSeverity(severity, lang),
+    [lang]
+  );
+
+  const translateModerationStatus = useCallback(
+    (status: ReviewModerationStatus) => localizeModerationStatus(status, lang),
+    [lang]
+  );
+
   return (
     <LanguageContext.Provider
       value={{
@@ -1127,6 +1215,17 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         translateFulfillmentType,
         translatePaymentMethod,
         translatePaymentStatus,
+        translateProductTitle,
+        translateProductDescription,
+        translateFarmName,
+        translateRegion,
+        translateHighlightBadge,
+        translateGrade,
+        translatePackaging,
+        translateStockMovementType,
+        translateAlertStatus,
+        translateAlertSeverity,
+        translateModerationStatus,
       }}
     >
       {children}

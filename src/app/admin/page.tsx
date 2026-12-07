@@ -17,7 +17,16 @@ import type {
 
 export default function AdminVerifyPage() {
   const { user } = useAuth();
-  const { t, dateLocale, translateRole } = useLanguage();
+  const {
+    t,
+    dateLocale,
+    translateRole,
+    translateFarmName,
+    translateRegion,
+    translateAlertStatus,
+    translateAlertSeverity,
+    translateModerationStatus,
+  } = useLanguage();
   const [activeTab, setActiveTab] = useState<"users" | "fraud" | "reviews">("users");
 
   // Users tab state
@@ -324,9 +333,11 @@ export default function AdminVerifyPage() {
                       <td className="px-4 py-3 text-xs text-stone-600">
                         {item.businessName ? (
                           <>
-                            <p className="font-semibold text-[#1F2933]">{item.businessName}</p>
+                            <p className="font-semibold text-[#1F2933]">
+                              {translateFarmName(item.businessName) || item.businessName}
+                            </p>
                             <p>
-                              {item.region}
+                              {translateRegion(item.region)}
                               {item.role === "Farmer" && (item.reviewCount ?? 0) > 0
                                 ? ` • ★ ${(item.averageRating ?? 0).toFixed(1)} (${item.reviewCount})`
                                 : ""}
@@ -435,10 +446,10 @@ export default function AdminVerifyPage() {
               className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
             >
               <option value="">{t.admin.allStatuses}</option>
-              <option value="Open">Open</option>
-              <option value="Investigating">Investigating</option>
-              <option value="Resolved">Resolved</option>
-              <option value="Dismissed">Dismissed</option>
+              <option value="Open">{translateAlertStatus("Open")}</option>
+              <option value="Investigating">{translateAlertStatus("Investigating")}</option>
+              <option value="Resolved">{translateAlertStatus("Resolved")}</option>
+              <option value="Dismissed">{translateAlertStatus("Dismissed")}</option>
             </select>
             <select
               value={alertSeverity}
@@ -446,10 +457,10 @@ export default function AdminVerifyPage() {
               className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
             >
               <option value="">{t.trust.allSeverities}</option>
-              <option value="Critical">Critical</option>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
+              <option value="Critical">{translateAlertSeverity("Critical")}</option>
+              <option value="High">{translateAlertSeverity("High")}</option>
+              <option value="Medium">{translateAlertSeverity("Medium")}</option>
+              <option value="Low">{translateAlertSeverity("Low")}</option>
             </select>
           </div>
 
@@ -480,7 +491,7 @@ export default function AdminVerifyPage() {
                                 : "bg-stone-100 text-stone-700"
                           }`}
                         >
-                          {alert.severity}
+                          {translateAlertSeverity(alert.severity)}
                         </span>
                         <span className="rounded bg-[#F1F5F2] px-2 py-0.5 font-mono font-semibold text-[#1B4332]">
                           {alert.ruleCode}
@@ -500,7 +511,7 @@ export default function AdminVerifyPage() {
 
                     <div className="flex items-center gap-1.5">
                       <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-semibold text-stone-700">
-                        {alert.status}
+                        {translateAlertStatus(alert.status)}
                       </span>
                       {alert.status === "Open" || alert.status === "Investigating" ? (
                         <>
@@ -538,9 +549,9 @@ export default function AdminVerifyPage() {
               className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
             >
               <option value="">{t.admin.allStatuses}</option>
-              <option value="Flagged">Flagged</option>
-              <option value="Published">Published</option>
-              <option value="Hidden">Hidden</option>
+              <option value="Flagged">{translateModerationStatus("Flagged")}</option>
+              <option value="Published">{translateModerationStatus("Published")}</option>
+              <option value="Hidden">{translateModerationStatus("Hidden")}</option>
             </select>
           </div>
 
@@ -569,7 +580,7 @@ export default function AdminVerifyPage() {
                           ★ {rev.overallRating.toFixed(1)}
                         </span>
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
-                          {rev.moderationStatus}
+                          {translateModerationStatus(rev.moderationStatus)}
                         </span>
                       </div>
                       {rev.comment && <p className="mt-1.5 text-sm text-stone-700">{rev.comment}</p>}

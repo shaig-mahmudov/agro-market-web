@@ -17,6 +17,8 @@ export default function OrdersPage() {
     translateOrderStatus,
     translatePaymentMethod,
     translatePaymentStatus,
+    translateProductTitle,
+    translateFarmName,
   } = useLanguage();
   const [groups, setGroups] = useState<CheckoutGroup[]>([]);
   const [farmerOrders, setFarmerOrders] = useState<Order[]>([]);
@@ -358,8 +360,8 @@ export default function OrdersPage() {
                   {order.items.map((item) => (
                     <div key={item.id} className="flex justify-between py-1.5">
                       <span>
-                        {item.productTitleSnapshot} ({item.estimatedWeightKg} {t.common.kg} ×{" "}
-                        {formatPrice(item.unitPriceApplied)})
+                        {translateProductTitle(item.productTitleSnapshot)} ({item.estimatedWeightKg}{" "}
+                        {t.common.kg} × {formatPrice(item.unitPriceApplied)})
                       </span>
                       <span className="font-semibold">
                         {formatPrice(item.estimatedWeightKg * item.unitPriceApplied)}
@@ -617,7 +619,7 @@ export default function OrdersPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-[#1F2933]">
-                            {order.farmerName ?? t.orders.defaultFarm}
+                            {translateFarmName(order.farmerName) || t.orders.defaultFarm}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <span
@@ -660,7 +662,7 @@ export default function OrdersPage() {
                               <div key={item.id} className="space-y-0.5 text-stone-700">
                                 <div className="flex justify-between">
                                   <span>
-                                    {item.productTitleSnapshot} (
+                                    {translateProductTitle(item.productTitleSnapshot)} (
                                     {hasActual
                                       ? `${t.orders.actualLabel} ${item.actualDeliveredWeightKg} ${t.common.kg}`
                                       : `${t.orders.estLabel} ${item.estimatedWeightKg} ${t.common.kg}`}
@@ -959,7 +961,7 @@ export default function OrdersPage() {
                           return (
                             <tr key={item.id}>
                               <td className="py-1.5 font-medium text-[#1F2933]">
-                                {item.productTitleSnapshot}
+                                {translateProductTitle(item.productTitleSnapshot)}
                               </td>
                               <td className="py-1.5 text-right text-stone-600">
                                 {item.estimatedWeightKg} {t.common.kg} →{" "}

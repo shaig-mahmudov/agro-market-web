@@ -6,6 +6,13 @@ import {
   translateRegionQueryToApi,
   translateSearchQueryToApi,
 } from "./search.ts";
+import {
+  localizeFarmName,
+  localizeGrade,
+  localizePackaging,
+  localizeProductTitle,
+  localizeRegion,
+} from "./localize.ts";
 
 test("normalizeSearchText handles Azerbaijani letters and Turkic I", () => {
   assert.equal(normalizeSearchText("İspanaq"), "ispanaq");
@@ -58,4 +65,41 @@ test("translateRegionQueryToApi maps Azerbaijani region names", () => {
   assert.equal(translateRegionQueryToApi("Abşeron"), "absheron");
   assert.equal(translateRegionQueryToApi("Bakı"), "baku");
   assert.equal(translateRegionQueryToApi("Guba-Khachmaz"), "Guba Khachmaz");
+});
+
+test("translateSearchQueryToApi and translateRegionQueryToApi tolerate typos in EN and AZ", () => {
+  assert.equal(translateSearchQueryToApi("ptato"), "potato");
+  assert.equal(translateSearchQueryToApi("ccmber"), "cucumber");
+  assert.equal(translateSearchQueryToApi("cucmber"), "cucumber");
+  assert.equal(translateSearchQueryToApi("tomto"), "tomato");
+  assert.equal(translateSearchQueryToApi("pamidor"), "tomato");
+  assert.equal(translateSearchQueryToApi("pomdr"), "tomato");
+  assert.equal(translateSearchQueryToApi("xyar"), "cucumber");
+  assert.equal(translateSearchQueryToApi("krtfo"), "potato");
+  assert.equal(translateSearchQueryToApi("sogn"), "onion");
+  assert.equal(translateSearchQueryToApi("goyrt"), "greens");
+  assert.equal(translateSearchQueryToApi("badmcan"), "eggplant");
+  assert.equal(translateSearchQueryToApi("narngi"), "mandarin");
+  assert.equal(translateRegionQueryToApi("lenkrn"), "lankaran");
+  assert.equal(translateRegionQueryToApi("qubaa"), "guba");
+  assert.equal(translateRegionQueryToApi("abshrn"), "absheron");
+});
+
+test("localize helpers translate product titles, farms, regions, grades, and packaging to Azerbaijani", () => {
+  assert.equal(
+    localizeProductTitle("Zira Crispy Baby Cucumbers", "az"),
+    "Zirə Xırçıltılı Körpə Xiyarları"
+  );
+  assert.equal(
+    localizeProductTitle("Khachmaz Agria Roasting Potatoes", "az"),
+    "Xaçmaz Qızartmalıq Aqria Kartofları"
+  );
+  assert.equal(
+    localizeProductTitle("Zira Crispy Baby Cucumbers", "en"),
+    "Zira Crispy Baby Cucumbers"
+  );
+  assert.equal(localizeFarmName("Zira Eco Greenhouses", "az"), "Zirə Eko İstixanaları");
+  assert.equal(localizeRegion("Guba-Khachmaz", "az"), "Quba-Xaçmaz");
+  assert.equal(localizeGrade("Grade A (Extra)", "az"), "A Sort (Ekstra)");
+  assert.equal(localizePackaging("15 kg wooden crate", "az"), "15 kq taxta yeşik");
 });

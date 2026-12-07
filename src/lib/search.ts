@@ -116,7 +116,86 @@ const PHRASE_TO_ENGLISH: Record<string, string> = {
 };
 
 const WORD_TO_ENGLISH: Record<string, string> = {
-  // Categories & seeded produce
+  // English canonical keys (for typo correction in English queries too)
+  tomato: "tomato",
+  tomatoes: "tomato",
+  cherry: "cherry",
+  cucumber: "cucumber",
+  cucumbers: "cucumber",
+  potato: "potato",
+  potatoes: "potato",
+  greens: "greens",
+  herb: "herbs",
+  herbs: "herbs",
+  fruit: "fruit",
+  fruits: "fruit",
+  vegetable: "vegetable",
+  vegetables: "vegetable",
+  onion: "onion",
+  onions: "onion",
+  eggplant: "eggplant",
+  eggplants: "eggplant",
+  apple: "apple",
+  apples: "apple",
+  mandarins: "mandarin",
+  tangerine: "mandarin",
+  lemon: "lemon",
+  lemons: "lemon",
+  pomegranate: "pomegranate",
+  pomegranates: "pomegranate",
+  coriander: "coriander",
+  dill: "dill",
+  basil: "basil",
+  tarragon: "tarragon",
+  parsley: "parsley",
+  mint: "mint",
+  spinach: "spinach",
+  lettuce: "lettuce",
+  pepper: "pepper",
+  peppers: "peppers",
+  garlic: "garlic",
+  carrot: "carrot",
+  carrots: "carrot",
+  cabbage: "cabbage",
+  beetroot: "beetroot",
+  radish: "radish",
+  zucchini: "zucchini",
+  pumpkin: "pumpkin",
+  strawberry: "strawberry",
+  peach: "peach",
+  apricot: "apricot",
+  plum: "plum",
+  grape: "grape",
+  grapes: "grape",
+  pear: "pear",
+  watermelon: "watermelon",
+  melon: "melon",
+  quince: "quince",
+  persimmon: "persimmon",
+  orange: "orange",
+  walnut: "walnut",
+  hazelnut: "hazelnut",
+  almond: "almond",
+  chestnut: "chestnut",
+  honey: "honey",
+  organic: "organic",
+  greenhouse: "greenhouse",
+  orchard: "orchard",
+  baku: "baku",
+  absheron: "absheron",
+  zira: "zira",
+  guba: "guba",
+  khachmaz: "khachmaz",
+  lankaran: "lankaran",
+  goychay: "goychay",
+  barda: "barda",
+  sheki: "sheki",
+  zagatala: "zagatala",
+  ganja: "ganja",
+  shamkir: "shamkir",
+  gabala: "gabala",
+
+  // Categories & seeded produce (Azerbaijani)
   pomidor: "tomato",
   pomidorlar: "tomato",
   cerri: "cherry",
@@ -255,6 +334,20 @@ const WORD_TO_ENGLISH: Record<string, string> = {
 };
 
 const REGION_TO_ENGLISH: Record<string, string> = {
+  baku: "baku",
+  absheron: "absheron",
+  zira: "zira",
+  guba: "guba",
+  khachmaz: "khachmaz",
+  lankaran: "lankaran",
+  goychay: "goychay",
+  barda: "barda",
+  sheki: "sheki",
+  zagatala: "zagatala",
+  ganja: "ganja",
+  shamkir: "shamkir",
+  gabala: "gabala",
+  khazar: "khazar",
   baki: "baku",
   abseron: "absheron",
   zire: "zira",
@@ -271,6 +364,78 @@ const REGION_TO_ENGLISH: Record<string, string> = {
   qebele: "gabala",
   xezer: "khazar",
 };
+
+function damerauLevenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+
+  const d: number[][] = Array.from({ length: a.length + 1 }, () =>
+    new Array<number>(b.length + 1).fill(0)
+  );
+  for (let i = 0; i <= a.length; i++) d[i][0] = i;
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let min = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        min = Math.min(min, d[i - 2][j - 2] + 1);
+      }
+      d[i][j] = min;
+    }
+  }
+  return d[a.length][b.length];
+}
+
+function isOrderedSubsequence(shorter: string, longer: string): boolean {
+  if (!shorter.length || shorter.length > longer.length) return false;
+  let si = 0;
+  for (let li = 0; li < longer.length && si < shorter.length; li++) {
+    if (shorter[si] === longer[li]) si += 1;
+  }
+  return si === shorter.length;
+}
+
+function computeFuzzyScore(queryNorm: string, targetNorm: string): number {
+  if (!queryNorm || !targetNorm) return 0;
+  if (queryNorm === targetNorm) return 1;
+
+  const qLen = queryNorm.length;
+  const tLen = targetNorm.length;
+  if (qLen < 3 || tLen < 3) return 0;
+
+  const maxLen = Math.max(qLen, tLen);
+  const minLen = Math.min(qLen, tLen);
+  if (maxLen - minLen > 4) return 0;
+
+  const sameFirst = queryNorm[0] === targetNorm[0];
+  const dist = damerauLevenshtein(queryNorm, targetNorm);
+  const isSubseq = qLen < tLen && isOrderedSubsequence(queryNorm, targetNorm);
+
+  let maxAllowedDist: number;
+  if (qLen === 3) {
+    maxAllowedDist = sameFirst ? 1 : 0;
+  } else if (qLen === 4) {
+    maxAllowedDist = sameFirst ? 1 : tLen <= 5 ? 1 : 0;
+  } else if (qLen <= 6) {
+    maxAllowedDist = sameFirst ? 2 : 1;
+  } else {
+    maxAllowedDist = sameFirst ? (isSubseq ? 3 : 2) : 2;
+  }
+
+  if (dist > maxAllowedDist) return 0;
+  if (qLen <= 4 && tLen > qLen + 2) return 0;
+  if (!sameFirst && dist >= 2 && maxLen <= 6) return 0;
+
+  let similarity = 1 - dist / maxLen;
+  if (sameFirst) similarity += 0.06;
+  if (isSubseq) similarity += 0.08;
+  if (queryNorm[qLen - 1] === targetNorm[tLen - 1]) similarity += 0.03;
+
+  return similarity >= 0.6 ? Math.min(0.99, similarity) : 0;
+}
 
 export function normalizeSearchText(value: string): string {
   const trimmed = value.trim();
@@ -328,7 +493,9 @@ function lookupWordTranslation(
 
   for (const candidate of getStemCandidates(norm)) {
     if (dictionary[candidate]) {
-      return dictionary[candidate];
+      return candidate === dictionary[candidate] && norm === candidate
+        ? rawToken
+        : dictionary[candidate];
     }
   }
 
@@ -337,6 +504,25 @@ function lookupWordTranslation(
       if (key.startsWith(norm)) {
         return value;
       }
+    }
+  }
+
+  // Typo-tolerant fuzzy match for misspelled English & Azerbaijani queries
+  if (norm.length >= 3) {
+    const stems = getStemCandidates(norm);
+    let bestScore = 0;
+    let bestValue: string | null = null;
+    for (const [key, value] of Object.entries(dictionary)) {
+      for (const cand of stems) {
+        const score = computeFuzzyScore(cand, key);
+        if (score > bestScore) {
+          bestScore = score;
+          bestValue = value;
+        }
+      }
+    }
+    if (bestValue && bestScore >= 0.6) {
+      return bestValue;
     }
   }
 

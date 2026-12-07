@@ -12,7 +12,7 @@ export default function FarmerHubPage() {
   const { user } = useAuth();
   const { config: currencyConfig, formatPrice, toDisplayAmount, fromDisplayAmount } =
     useCurrency();
-  const { t, translateCategory } = useLanguage();
+  const { t, translateCategory, translateProductTitle, translateStockMovementType } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -504,7 +504,7 @@ export default function FarmerHubPage() {
                     step="1"
                     value={lowStockThresholdKg}
                     onChange={(e) => setLowStockThresholdKg(e.target.value)}
-                    placeholder="Auto (2× min)"
+                    placeholder={t.stock.lowStockThresholdPlaceholder}
                     className="mt-1 w-full rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1.5 text-xs"
                   />
                 </label>
@@ -518,7 +518,7 @@ export default function FarmerHubPage() {
                     step="1"
                     value={dailyAutoRestockKg}
                     onChange={(e) => setDailyAutoRestockKg(e.target.value)}
-                    placeholder="Optional"
+                    placeholder={t.stock.dailyAutoRestockPlaceholder}
                     className="mt-1 w-full rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1.5 text-xs"
                   />
                 </label>
@@ -619,7 +619,9 @@ export default function FarmerHubPage() {
                     )}
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-base font-bold text-[#1F2933]">{p.title}</span>
+                        <span className="text-base font-bold text-[#1F2933]">
+                          {translateProductTitle(p.title)}
+                        </span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             p.isActive
@@ -723,7 +725,7 @@ export default function FarmerHubPage() {
                           >
                             <div>
                               <span className="font-semibold text-[#1B4332]">
-                                {m.movementType}
+                                {translateStockMovementType(m.movementType)}
                               </span>
                               {m.reason && (
                                 <span className="ml-1.5 text-stone-500">{m.reason}</span>

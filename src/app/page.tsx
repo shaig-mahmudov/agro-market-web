@@ -35,6 +35,13 @@ export default function CatalogPage() {
     translateCategory,
     translateFulfillmentType,
     translatePaymentMethod,
+    translateProductTitle,
+    translateProductDescription,
+    translateFarmName,
+    translateRegion,
+    translateHighlightBadge,
+    translateGrade,
+    translatePackaging,
   } = useLanguage();
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -541,7 +548,7 @@ export default function CatalogPage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {highlightedFarmers.slice(0, 4).map(({ farmer, topProducts }) => {
-                const displayName = farmer.businessName || farmer.fullName;
+                const displayName = translateFarmName(farmer.businessName) || farmer.fullName;
                 return (
                   <div
                     key={farmer.id}
@@ -553,12 +560,14 @@ export default function CatalogPage() {
                           <span className="font-bold text-[#1F2933]">{displayName}</span>
                           {farmer.isHighlighted && (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                              {farmer.highlightBadge || t.discovery.highlightedBadge}
+                              {farmer.highlightBadge
+                                ? translateHighlightBadge(farmer.highlightBadge)
+                                : t.discovery.highlightedBadge}
                             </span>
                           )}
                         </div>
                         <p className="mt-0.5 text-[11px] text-stone-500">
-                          {farmer.region}
+                          {translateRegion(farmer.region)}
                           {farmer.approxDeliveryHoursMin && farmer.approxDeliveryHoursMax
                             ? ` • ${t.discovery.approxDeliveryPrefix}${farmer.approxDeliveryHoursMin}–${farmer.approxDeliveryHoursMax}${t.discovery.hoursUnit}`
                             : ""}
@@ -589,7 +598,7 @@ export default function CatalogPage() {
                             }}
                             className="rounded-md border border-[#D4DFD7] bg-white px-2 py-0.5 text-[11px] text-[#1B4332] hover:bg-[#E9F5EE]"
                           >
-                            {tp.title} • {formatPrice(tp.basePricePerKg)}/{t.common.kg}
+                            {translateProductTitle(tp.title)} • {formatPrice(tp.basePricePerKg)}/{t.common.kg}
                           </button>
                         ))}
                       </div>
@@ -642,7 +651,7 @@ export default function CatalogPage() {
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {farmers.map((farmer) => {
-                const displayName = farmer.businessName || farmer.fullName;
+                const displayName = translateFarmName(farmer.businessName) || farmer.fullName;
                 return (
                   <article
                     key={farmer.id}
@@ -654,7 +663,10 @@ export default function CatalogPage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             {farmer.isHighlighted && (
                               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                                ★ {farmer.highlightBadge || t.discovery.highlightedBadge}
+                                ★{" "}
+                                {farmer.highlightBadge
+                                  ? translateHighlightBadge(farmer.highlightBadge)
+                                  : t.discovery.highlightedBadge}
                               </span>
                             )}
                             {farmer.isTopRated && (
@@ -665,7 +677,7 @@ export default function CatalogPage() {
                           </div>
                           <h2 className="mt-1.5 text-lg font-bold text-[#1F2933]">{displayName}</h2>
                           <p className="text-xs text-stone-500">
-                            {farmer.region} • {farmer.activeProductCount}{" "}
+                            {translateRegion(farmer.region)} • {farmer.activeProductCount}{" "}
                             {t.discovery.activeListingsSuffix}
                           </p>
                         </div>
@@ -787,18 +799,23 @@ export default function CatalogPage() {
                         )}
                         {(product.isHighlighted || product.farmer?.isHighlighted) && (
                           <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                            ★ {product.farmer?.highlightBadge || t.discovery.highlightedBadge}
+                            ★{" "}
+                            {product.farmer?.highlightBadge
+                              ? translateHighlightBadge(product.farmer.highlightBadge)
+                              : t.discovery.highlightedBadge}
                           </span>
                         )}
                         <h2 className="mt-2 text-lg font-bold text-[#1F2933]">
-                          {product.title}
+                          {translateProductTitle(product.title)}
                         </h2>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
                           <span>
-                            {product.farmer?.businessName ||
+                            {translateFarmName(product.farmer?.businessName) ||
                               product.farmer?.fullName ||
                               t.catalog.localFarm}
-                            {product.farmer?.region ? ` • ${product.farmer.region}` : ""}
+                            {product.farmer?.region
+                              ? ` • ${translateRegion(product.farmer.region)}`
+                              : ""}
                           </span>
                           {product.farmer && (product.farmer.reviewCount ?? 0) > 0 && (
                             <button
@@ -807,7 +824,7 @@ export default function CatalogPage() {
                                 setReviewsModalFarmer({
                                   id: product.farmer!.id,
                                   name:
-                                    product.farmer!.businessName ||
+                                    translateFarmName(product.farmer!.businessName) ||
                                     product.farmer!.fullName ||
                                     t.catalog.localFarm,
                                 })
@@ -852,7 +869,7 @@ export default function CatalogPage() {
 
                     {product.description && (
                       <p className="mt-2 line-clamp-2 text-sm text-stone-600">
-                        {product.description}
+                        {translateProductDescription(product.title, product.description)}
                       </p>
                     )}
 
@@ -876,12 +893,12 @@ export default function CatalogPage() {
                       </span>
                       {product.metadata.grade && (
                         <span className="rounded-md bg-stone-100 px-2 py-1">
-                          {t.catalog.gradeLabel} {product.metadata.grade}
+                          {t.catalog.gradeLabel} {translateGrade(product.metadata.grade)}
                         </span>
                       )}
                       {product.metadata.packaging && (
                         <span className="rounded-md bg-stone-100 px-2 py-1">
-                          {product.metadata.packaging}
+                          {translatePackaging(product.metadata.packaging)}
                         </span>
                       )}
                     </div>
@@ -1017,8 +1034,8 @@ export default function CatalogPage() {
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-[#E8EFEA] pb-2 text-xs font-semibold text-[#1B4332]">
                     <span className="truncate">
-                      {group.farmerName}
-                      {group.region ? ` • ${group.region}` : ""}
+                      {translateFarmName(group.farmerName) || group.farmerName}
+                      {group.region ? ` • ${translateRegion(group.region)}` : ""}
                     </span>
                     <span className="shrink-0 whitespace-nowrap font-bold">
                       {formatPrice(group.subtotal)}
@@ -1032,7 +1049,7 @@ export default function CatalogPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="font-semibold text-[#1F2933]">
-                            {item.product.title}
+                            {translateProductTitle(item.product.title)}
                           </p>
                           <button
                             type="button"
