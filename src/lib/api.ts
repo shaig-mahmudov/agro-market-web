@@ -4,7 +4,15 @@ import type {
   CheckoutGroup,
   DeliveryRun,
   DeliveryRunStatus,
+  FarmerDirectoryItem,
+  FarmerReview,
+  FarmerReviewsPage,
+  FraudAlert,
+  FraudAlertCategory,
+  FraudAlertSeverity,
+  FraudAlertStatus,
   FulfillmentType,
+  HighlightedFarmer,
   Order,
   OrderStatus,
   PagedResult,
@@ -14,7 +22,9 @@ import type {
   Product,
   ProductMetadata,
   ProfileResponse,
+  ReviewModerationStatus,
   SendOtpResponse,
+  StockMovement,
   TelegramDeepLinkResponse,
   UserRole,
   UserSummary,
@@ -278,6 +288,9 @@ export const profileApi = {
     address: string;
     preferredDeliveryWindow?: string;
     taxId?: string;
+    approxDeliveryHoursMin?: number;
+    approxDeliveryHoursMax?: number;
+    supportedFulfillmentTypes?: string[];
   }) =>
     apiFetch<ProfileResponse>("/api/profiles/me", {
       method: "PUT",
@@ -311,6 +324,71 @@ export const adminApi = {
       body: JSON.stringify({ isVerified, ...(role ? { role } : {}) }),
     }),
 
+  highlightFarmer: (
+    id: string,
+    payload: {
+      isHighlighted: boolean;
+      highlightBadge?: string;
+      highlightPriority?: number;
+      highlightedUntil?: string | null;
+    }
+  ) =>
+    apiFetch<AdminUserItem>(`/api/admin/farmers/${id}/highlight`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify(payload),
+    }),
+
+  highlightProduct: (id: string, isHighlighted: boolean, highlightPriority = 10) =>
+    apiFetch<Product>(`/api/admin/products/${id}/highlight`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify({ isHighlighted, highlightPriority }),
+    }),
+
+  suspendUser: (id: string, isSuspended: boolean, reason?: string) =>
+    apiFetch<AdminUserItem>(`/api/admin/users/${id}/suspend`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify({ isSuspended, ...(reason ? { reason } : {}) }),
+    }),
+
+  listFraudAlerts: (params?: {
+    status?: FraudAlertStatus | "";
+    severity?: FraudAlertSeverity | "";
+    category?: FraudAlertCategory | "";
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    if (params?.severity) qs.set("severity", params.severity);
+    if (params?.category) qs.set("category", params.category);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch<PagedResult<FraudAlert>>(`/api/admin/fraud-alerts${suffix}`, {
+      auth: true,
+    });
+  },
+
+  resolveFraudAlert: (id: string, status: FraudAlertStatus, resolutionNote?: string) =>
+    apiFetch<FraudAlert>(`/api/admin/fraud-alerts/${id}`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify({ status, ...(resolutionNote ? { resolutionNote } : {}) }),
+    }),
+
+  listRatingsForModeration: (status?: ReviewModerationStatus | "") => {
+    const suffix = status ? `?status=${encodeURIComponent(status)}` : "";
+    return apiFetch<PagedResult<FarmerReview>>(`/api/admin/ratings${suffix}`, {
+      auth: true,
+    });
+  },
+
+  moderateRating: (id: string, status: ReviewModerationStatus, moderationNote?: string) =>
+    apiFetch<FarmerReview>(`/api/admin/ratings/${id}/moderation`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify({ status, ...(moderationNote ? { moderationNote } : {}) }),
+    }),
+
   markOrderPaid: (id: string, paymentStatus: PaymentStatus, paymentMethod?: PaymentMethod) =>
     apiFetch<Order>(`/api/admin/orders/${id}/payment`, {
       method: "PATCH",
@@ -324,7 +402,18 @@ export const productsApi = {
     category?: string;
     region?: string;
     search?: string;
+    farmerId?: string;
     isOrganic?: boolean;
+    minRating?: number;
+    maxDeliveryHours?: number;
+    minPrice?: number;
+    maxPrice?: number;
+    maxMinOrderKg?: number;
+    grade?: string;
+    inStockOnly?: boolean;
+    highlightedOnly?: boolean;
+    fulfillmentType?: FulfillmentType;
+    sortBy?: string;
     page?: number;
     pageSize?: number;
   }) => {
@@ -332,7 +421,18 @@ export const productsApi = {
     if (params?.category) qs.set("category", params.category);
     if (params?.region) qs.set("region", params.region);
     if (params?.search) qs.set("search", params.search);
+    if (params?.farmerId) qs.set("farmerId", params.farmerId);
     if (params?.isOrganic) qs.set("isOrganic", "true");
+    if (params?.minRating !== undefined) qs.set("minRating", String(params.minRating));
+    if (params?.maxDeliveryHours !== undefined) qs.set("maxDeliveryHours", String(params.maxDeliveryHours));
+    if (params?.minPrice !== undefined) qs.set("minPrice", String(params.minPrice));
+    if (params?.maxPrice !== undefined) qs.set("maxPrice", String(params.maxPrice));
+    if (params?.maxMinOrderKg !== undefined) qs.set("maxMinOrderKg", String(params.maxMinOrderKg));
+    if (params?.grade) qs.set("grade", params.grade);
+    if (params?.inStockOnly) qs.set("inStockOnly", "true");
+    if (params?.highlightedOnly) qs.set("highlightedOnly", "true");
+    if (params?.fulfillmentType) qs.set("fulfillmentType", params.fulfillmentType);
+    if (params?.sortBy) qs.set("sortBy", params.sortBy);
     if (params?.page) qs.set("page", String(params.page));
     if (params?.pageSize) qs.set("pageSize", String(params.pageSize));
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
@@ -341,6 +441,12 @@ export const productsApi = {
 
   listMine: () =>
     apiFetch<PagedResult<Product>>("/api/products/mine", { auth: true }),
+
+  listStockMovements: (productId: string, pageSize = 15) =>
+    apiFetch<PagedResult<StockMovement>>(
+      `/api/products/${productId}/stock-movements?pageSize=${pageSize}`,
+      { auth: true }
+    ),
 
   uploadImage: (file: File) =>
     uploadMultipartImage("/api/products/images", file),
@@ -355,6 +461,9 @@ export const productsApi = {
     metadata?: Partial<ProductMetadata>;
     imageUrls?: string[];
     priceTiers?: { minQuantityKg: number; pricePerKg: number }[];
+    lowStockThresholdKg?: number;
+    autoPauseWhenOutOfStock?: boolean;
+    dailyAutoRestockKg?: number;
   }) =>
     apiFetch<Product>("/api/products", {
       method: "POST",
@@ -375,6 +484,11 @@ export const productsApi = {
       priceTiers?: { minQuantityKg: number; pricePerKg: number }[];
       isActive?: boolean;
       rowVersion?: number;
+      lowStockThresholdKg?: number;
+      clearLowStockThreshold?: boolean;
+      autoPauseWhenOutOfStock?: boolean;
+      dailyAutoRestockKg?: number;
+      clearDailyAutoRestock?: boolean;
     }
   ) =>
     apiFetch<Product>(`/api/products/${id}`, {
@@ -388,6 +502,75 @@ export const productsApi = {
       method: "DELETE",
       auth: true,
     }),
+};
+
+export const farmersApi = {
+  list: (params?: {
+    search?: string;
+    region?: string;
+    category?: string;
+    minRating?: number;
+    maxDeliveryHours?: number;
+    isOrganic?: boolean;
+    highlightedOnly?: boolean;
+    fulfillmentType?: FulfillmentType;
+    sortBy?: string;
+    page?: number;
+    pageSize?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.region) qs.set("region", params.region);
+    if (params?.category) qs.set("category", params.category);
+    if (params?.minRating !== undefined) qs.set("minRating", String(params.minRating));
+    if (params?.maxDeliveryHours !== undefined) qs.set("maxDeliveryHours", String(params.maxDeliveryHours));
+    if (params?.isOrganic) qs.set("isOrganic", "true");
+    if (params?.highlightedOnly) qs.set("highlightedOnly", "true");
+    if (params?.fulfillmentType) qs.set("fulfillmentType", params.fulfillmentType);
+    if (params?.sortBy) qs.set("sortBy", params.sortBy);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.pageSize) qs.set("pageSize", String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch<PagedResult<FarmerDirectoryItem>>(`/api/farmers${suffix}`);
+  },
+
+  listHighlighted: (limit = 6) =>
+    apiFetch<HighlightedFarmer[]>(`/api/farmers/highlighted?limit=${limit}`),
+};
+
+export const ratingsApi = {
+  listByFarmer: (farmerId: string, page = 1, pageSize = 10) =>
+    apiFetch<FarmerReviewsPage>(
+      `/api/farmers/${farmerId}/ratings?page=${page}&pageSize=${pageSize}`
+    ),
+
+  submitForOrder: (
+    orderId: string,
+    payload: {
+      qualityRating: number;
+      accuracyRating: number;
+      packagingRating: number;
+      deliveryRating: number;
+      communicationRating: number;
+      valueRating: number;
+      comment?: string;
+      photoUrls?: string[];
+    }
+  ) =>
+    apiFetch<FarmerReview>(`/api/orders/${orderId}/rating`, {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(payload),
+    }),
+
+  reply: (ratingId: string, reply: string) =>
+    apiFetch<FarmerReview>(`/api/ratings/${ratingId}/reply`, {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify({ reply }),
+    }),
+
+  uploadPhoto: (file: File) => uploadMultipartImage("/api/ratings/photos", file),
 };
 
 export const ordersApi = {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { adminApi, ApiError, ordersApi } from "@/lib/api";
+import { adminApi, ApiError, ordersApi, ratingsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCurrency } from "@/lib/currency";
 import { useLanguage } from "@/lib/i18n";
@@ -34,6 +34,22 @@ export default function OrdersPage() {
     Record<string, { actualKg: string; rejectedKg: string; proofUrl: string }[]>
   >({});
   const [savingReconcile, setSavingReconcile] = useState(false);
+
+  // Farmer Rating modal state
+  const [ratingOrder, setRatingOrder] = useState<Order | null>(null);
+  const [qualityRating, setQualityRating] = useState(5);
+  const [accuracyRating, setAccuracyRating] = useState(5);
+  const [packagingRating, setPackagingRating] = useState(5);
+  const [deliveryRating, setDeliveryRating] = useState(5);
+  const [communicationRating, setCommunicationRating] = useState(5);
+  const [valueRating, setValueRating] = useState(5);
+  const [ratingComment, setRatingComment] = useState("");
+  const [submittingRating, setSubmittingRating] = useState(false);
+  const [ratingNotice, setRatingNotice] = useState<string | null>(null);
+
+  // Farmer reply to review state
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [sendingReplyId, setSendingReplyId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     if (!user) return;
@@ -220,6 +236,62 @@ export default function OrdersPage() {
     }
   }
 
+  function openRatingModal(order: Order) {
+    setRatingOrder(order);
+    setQualityRating(5);
+    setAccuracyRating(5);
+    setPackagingRating(5);
+    setDeliveryRating(5);
+    setCommunicationRating(5);
+    setValueRating(5);
+    setRatingComment("");
+    setError(null);
+  }
+
+  async function handleSubmitRating() {
+    if (!ratingOrder) return;
+    setSubmittingRating(true);
+    setError(null);
+    try {
+      const res = await ratingsApi.submitForOrder(ratingOrder.id, {
+        qualityRating,
+        accuracyRating,
+        packagingRating,
+        deliveryRating,
+        communicationRating,
+        valueRating,
+        comment: ratingComment.trim() || undefined,
+      });
+      setRatingOrder(null);
+      setRatingNotice(
+        res.moderationStatus === "Flagged"
+          ? t.ratings.flaggedNotice
+          : t.ratings.ratingSubmitted
+      );
+      await reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to submit rating.");
+    } finally {
+      setSubmittingRating(false);
+    }
+  }
+
+  async function handleSendFarmerReply(reviewId: string) {
+    const reply = replyDrafts[reviewId]?.trim();
+    if (!reply) return;
+    setSendingReplyId(reviewId);
+    setError(null);
+    try {
+      await ratingsApi.reply(reviewId, reply);
+      setReplyDrafts((prev) => ({ ...prev, [reviewId]: "" }));
+      await reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to post reply.");
+    } finally {
+      setSendingReplyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -242,6 +314,12 @@ export default function OrdersPage() {
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {error === "__LOAD_ERROR__" ? t.orders.loadError : error}
+        </div>
+      )}
+
+      {ratingNotice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+          {ratingNotice}
         </div>
       )}
 
@@ -292,6 +370,51 @@ export default function OrdersPage() {
                 {order.disputeNote && (
                   <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
                     <strong>{t.orders.buyerDisputeNote}</strong> {order.disputeNote}
+                  </div>
+                )}
+                {order.review && (
+                  <div className="mt-3 rounded-xl border border-[#DCE6DF] bg-[#F7FAF8] p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1B4332]">
+                        {t.ratings.ratedBadge}: ★ {order.review.overallRating.toFixed(1)}
+                      </span>
+                      <span className="text-[11px] text-stone-500">
+                        {t.ratings.qualityLabel}: {order.review.qualityRating}/5 •{" "}
+                        {t.ratings.deliveryLabel}: {order.review.deliveryRating}/5
+                      </span>
+                    </div>
+                    {order.review.comment && (
+                      <p className="mt-1 text-stone-700">{order.review.comment}</p>
+                    )}
+                    {order.review.farmerReply ? (
+                      <p className="mt-2 rounded-lg bg-white p-2 text-stone-600">
+                        <strong className="text-[#1B4332]">{t.ratings.farmerReplyLabel}</strong>{" "}
+                        {order.review.farmerReply}
+                      </p>
+                    ) : (
+                      <div className="mt-2 flex gap-2">
+                        <input
+                          type="text"
+                          placeholder={t.ratings.replyPlaceholder}
+                          value={replyDrafts[order.review.id] ?? ""}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({
+                              ...prev,
+                              [order.review!.id]: e.target.value,
+                            }))
+                          }
+                          className="flex-1 rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={sendingReplyId === order.review.id}
+                          onClick={() => void handleSendFarmerReply(order.review!.id)}
+                          className="rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
+                        >
+                          {t.ratings.sendReply}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
                 {order.status === "Pending" && (
@@ -580,6 +703,37 @@ export default function OrdersPage() {
                           </div>
                         )}
 
+                        {order.review ? (
+                          <div className="mt-2 rounded-lg border border-[#DCE6DF] bg-white p-2 text-[11px] text-stone-700">
+                            <span className="font-semibold text-amber-600">
+                              ★ {order.review.overallRating.toFixed(1)}
+                            </span>{" "}
+                            <span className="font-semibold text-[#1B4332]">
+                              ({t.ratings.ratedBadge})
+                            </span>
+                            {order.review.comment ? ` — ${order.review.comment}` : ""}
+                            {order.review.farmerReply && (
+                              <p className="mt-1 text-stone-500">
+                                <strong>{t.ratings.farmerReplyLabel}</strong>{" "}
+                                {order.review.farmerReply}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          order.canRate &&
+                          (user.role === "Restaurant" || user.role === "Admin") && (
+                            <div className="mt-2 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => openRatingModal(order)}
+                                className="rounded-lg border border-[#1B4332] bg-white px-3 py-1.5 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
+                              >
+                                ★ {t.ratings.rateFarmerButton}
+                              </button>
+                            </div>
+                          )
+                        )}
+
                         {canBuyerConfirm && (
                           <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
                             <p className="font-semibold text-amber-900">
@@ -847,6 +1001,92 @@ export default function OrdersPage() {
                     .reduce((sum, o) => sum + o.finalTotalAmount, 0)
                 )}
               </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Criteria Farmer Rating Modal */}
+      {ratingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DCE6DF] bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-[#E2E8E4] pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#1B4332]">{t.ratings.modalTitle}</h2>
+                <p className="text-xs text-stone-500">
+                  {ratingOrder.farmerName ?? t.orders.defaultFarm} • {t.orders.orderPrefix}
+                  {ratingOrder.id.slice(0, 8)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRatingOrder(null)}
+                className="rounded-lg border border-[#D4DFD7] px-2.5 py-1 text-xs font-semibold text-stone-600"
+              >
+                {t.common.close}
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs">
+              {[
+                { label: t.ratings.qualityLabel, value: qualityRating, set: setQualityRating },
+                { label: t.ratings.accuracyLabel, value: accuracyRating, set: setAccuracyRating },
+                { label: t.ratings.packagingLabel, value: packagingRating, set: setPackagingRating },
+                { label: t.ratings.deliveryLabel, value: deliveryRating, set: setDeliveryRating },
+                {
+                  label: t.ratings.communicationLabel,
+                  value: communicationRating,
+                  set: setCommunicationRating,
+                },
+                { label: t.ratings.valueLabel, value: valueRating, set: setValueRating },
+              ].map((criterion) => (
+                <div
+                  key={criterion.label}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8E4] bg-[#FAF9F6] px-3 py-2"
+                >
+                  <span className="font-semibold text-[#1F2933]">{criterion.label}</span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => criterion.set(star)}
+                        className={`text-lg leading-none ${
+                          star <= criterion.value ? "text-amber-500" : "text-stone-300"
+                        }`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              <textarea
+                rows={3}
+                value={ratingComment}
+                onChange={(e) => setRatingComment(e.target.value)}
+                placeholder={t.ratings.commentPlaceholder}
+                className="w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-xs focus:border-[#1B4332] focus:outline-none"
+              />
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRatingOrder(null)}
+                  className="rounded-xl border border-[#D4DFD7] px-4 py-2 text-xs font-semibold text-stone-600"
+                >
+                  {t.common.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={submittingRating}
+                  onClick={() => void handleSubmitRating()}
+                  className="rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
+                >
+                  {submittingRating ? t.ratings.submitting : t.ratings.submitRating}
+                </button>
+              </div>
             </div>
           </div>
         </div>

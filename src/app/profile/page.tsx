@@ -17,6 +17,8 @@ export default function ProfilePage() {
   const [address, setAddress] = useState("");
   const [preferredDeliveryWindow, setPreferredDeliveryWindow] = useState("06:00-09:00");
   const [taxId, setTaxId] = useState("");
+  const [approxDeliveryHoursMin, setApproxDeliveryHoursMin] = useState("12");
+  const [approxDeliveryHoursMax, setApproxDeliveryHoursMax] = useState("24");
 
   const [telegramLink, setTelegramLink] = useState<TelegramDeepLinkResponse | null>(null);
   const [saving, setSaving] = useState(false);
@@ -34,6 +36,12 @@ export default function ProfilePage() {
         setAddress(data.businessProfile.address);
         setPreferredDeliveryWindow(data.businessProfile.preferredDeliveryWindow ?? "06:00-09:00");
         setTaxId(data.businessProfile.taxId ?? "");
+        if (data.businessProfile.approxDeliveryHoursMin) {
+          setApproxDeliveryHoursMin(String(data.businessProfile.approxDeliveryHoursMin));
+        }
+        if (data.businessProfile.approxDeliveryHoursMax) {
+          setApproxDeliveryHoursMax(String(data.businessProfile.approxDeliveryHoursMax));
+        }
       }
     });
   }, [user]);
@@ -65,6 +73,12 @@ export default function ProfilePage() {
         address,
         preferredDeliveryWindow: preferredDeliveryWindow || undefined,
         taxId: taxId || undefined,
+        ...(user?.role === "Farmer"
+          ? {
+              approxDeliveryHoursMin: Number(approxDeliveryHoursMin) || undefined,
+              approxDeliveryHoursMax: Number(approxDeliveryHoursMax) || undefined,
+            }
+          : {}),
       });
       setProfile(updated);
       await refreshUser();
@@ -183,6 +197,36 @@ export default function ProfilePage() {
               className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
             />
           </div>
+          {user.role === "Farmer" && (
+            <>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  {t.stock.approxDeliveryMinLabel}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={168}
+                  value={approxDeliveryHoursMin}
+                  onChange={(e) => setApproxDeliveryHoursMin(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700">
+                  {t.stock.approxDeliveryMaxLabel}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={168}
+                  value={approxDeliveryHoursMax}
+                  onChange={(e) => setApproxDeliveryHoursMax(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
+                />
+              </div>
+            </>
+          )}
           <div className="flex items-end justify-end">
             <button
               type="submit"

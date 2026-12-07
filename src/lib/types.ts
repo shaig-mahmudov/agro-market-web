@@ -17,6 +17,13 @@ export interface BusinessProfile {
   longitude: number | null;
   preferredDeliveryWindow: string | null;
   taxId: string | null;
+  approxDeliveryHoursMin?: number | null;
+  approxDeliveryHoursMax?: number | null;
+  supportedFulfillmentTypes?: string[] | null;
+  averageRating?: number;
+  reviewCount?: number;
+  isHighlighted?: boolean;
+  highlightBadge?: string | null;
 }
 
 export interface ProfileResponse extends UserSummary {
@@ -54,6 +61,14 @@ export interface AdminUserItem {
   createdAt: string;
   businessName: string | null;
   region: string | null;
+  isSuspended?: boolean;
+  suspendedReason?: string | null;
+  trustScore?: number;
+  isHighlighted?: boolean;
+  highlightBadge?: string | null;
+  highlightPriority?: number;
+  averageRating?: number;
+  reviewCount?: number;
 }
 
 export interface PriceTier {
@@ -70,11 +85,42 @@ export interface ProductMetadata {
   isOrganic: boolean;
 }
 
+export type StockStatus = "InStock" | "LowStock" | "OutOfStock" | "AutoPaused";
+
+export type StockMovementType =
+  | "CheckoutReserve"
+  | "OrderRejectRestore"
+  | "OrderExpiryRestore"
+  | "DeliveryVarianceAdjust"
+  | "ManualAdjustment"
+  | "AutoPause"
+  | "AutoReactivate"
+  | "ScheduledRestock";
+
+export interface StockMovement {
+  id: string;
+  productId: string;
+  orderId: string | null;
+  movementType: StockMovementType;
+  deltaKg: number;
+  balanceBeforeKg: number;
+  balanceAfterKg: number;
+  reason: string | null;
+  createdAt: string;
+}
+
 export interface FarmerSummary {
   id: string;
   fullName: string;
   businessName: string | null;
   region: string | null;
+  averageRating?: number;
+  reviewCount?: number;
+  approxDeliveryHoursMin?: number | null;
+  approxDeliveryHoursMax?: number | null;
+  isHighlighted?: boolean;
+  highlightBadge?: string | null;
+  isTopRated?: boolean;
 }
 
 export interface Product {
@@ -93,6 +139,125 @@ export interface Product {
   rowVersion: number;
   priceTiers: PriceTier[];
   farmer: FarmerSummary | null;
+  stockStatus?: StockStatus;
+  lowStockThresholdKg?: number | null;
+  autoPauseWhenOutOfStock?: boolean;
+  isAutoPaused?: boolean;
+  dailyAutoRestockKg?: number | null;
+  isHighlighted?: boolean;
+}
+
+export type ReviewModerationStatus = "Published" | "Flagged" | "Hidden";
+
+export interface OrderReviewSummary {
+  id: string;
+  overallRating: number;
+  qualityRating: number;
+  accuracyRating: number;
+  packagingRating: number;
+  deliveryRating: number;
+  communicationRating: number;
+  valueRating: number;
+  comment: string | null;
+  farmerReply: string | null;
+  moderationStatus: ReviewModerationStatus;
+  createdAt: string;
+}
+
+export interface FarmerReview {
+  id: string;
+  orderId: string;
+  farmerId: string;
+  restaurantId: string;
+  restaurantName: string | null;
+  qualityRating: number;
+  accuracyRating: number;
+  packagingRating: number;
+  deliveryRating: number;
+  communicationRating: number;
+  valueRating: number;
+  overallRating: number;
+  comment: string | null;
+  photoUrls: string[];
+  farmerReply: string | null;
+  farmerRepliedAt: string | null;
+  moderationStatus: ReviewModerationStatus;
+  moderationNote: string | null;
+  createdAt: string;
+}
+
+export interface FarmerRatingSummary {
+  farmerId: string;
+  averageRating: number;
+  reviewCount: number;
+  avgQualityRating: number;
+  avgAccuracyRating: number;
+  avgPackagingRating: number;
+  avgDeliveryRating: number;
+  avgCommunicationRating: number;
+  avgValueRating: number;
+  starDistribution: Record<string, number>;
+  isTopRated: boolean;
+}
+
+export interface FarmerReviewsPage {
+  summary: FarmerRatingSummary;
+  reviews: PagedResult<FarmerReview>;
+}
+
+export interface FarmerDirectoryItem {
+  id: string;
+  fullName: string;
+  businessName: string | null;
+  region: string | null;
+  preferredDeliveryWindow: string | null;
+  approxDeliveryHoursMin: number | null;
+  approxDeliveryHoursMax: number | null;
+  supportedFulfillmentTypes: string[];
+  averageRating: number;
+  reviewCount: number;
+  avgQualityRating: number;
+  avgAccuracyRating: number;
+  avgPackagingRating: number;
+  avgDeliveryRating: number;
+  avgCommunicationRating: number;
+  avgValueRating: number;
+  isHighlighted: boolean;
+  highlightBadge: string | null;
+  highlightPriority: number;
+  isTopRated: boolean;
+  activeProductCount: number;
+  categories: string[];
+  hasOrganicProducts: boolean;
+}
+
+export interface HighlightedFarmer {
+  farmer: FarmerDirectoryItem;
+  topProducts: Product[];
+}
+
+export type FraudAlertCategory = "Auth" | "Order" | "Review" | "Inventory" | "Delivery" | "Profile";
+export type FraudAlertSeverity = "Low" | "Medium" | "High" | "Critical";
+export type FraudAlertStatus = "Open" | "Investigating" | "Resolved" | "Dismissed";
+
+export interface FraudAlert {
+  id: string;
+  ruleCode: string;
+  category: FraudAlertCategory;
+  severity: FraudAlertSeverity;
+  subjectUserId: string | null;
+  subjectUserName: string | null;
+  subjectUserPhone: string | null;
+  relatedOrderId: string | null;
+  relatedProductId: string | null;
+  relatedReviewId: string | null;
+  summary: string;
+  metadataJson: string | null;
+  status: FraudAlertStatus;
+  resolvedByUserId: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
 }
 
 export interface PagedResult<T> {
@@ -164,6 +329,9 @@ export interface Order {
   cancelledAt: string | null;
   createdAt: string;
   items: OrderItem[];
+  hasRating?: boolean;
+  canRate?: boolean;
+  review?: OrderReviewSummary | null;
 }
 
 export interface CheckoutGroup {

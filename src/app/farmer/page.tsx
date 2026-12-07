@@ -6,7 +6,7 @@ import { ApiError, productsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCurrency } from "@/lib/currency";
 import { useLanguage } from "@/lib/i18n";
-import type { Product } from "@/lib/types";
+import type { Product, StockMovement } from "@/lib/types";
 
 export default function FarmerHubPage() {
   const { user } = useAuth();
@@ -31,6 +31,9 @@ export default function FarmerHubPage() {
   const [grade, setGrade] = useState("A");
   const [packaging, setPackaging] = useState("10kg crate");
   const [isOrganic, setIsOrganic] = useState(false);
+  const [lowStockThresholdKg, setLowStockThresholdKg] = useState("");
+  const [dailyAutoRestockKg, setDailyAutoRestockKg] = useState("");
+  const [autoPauseWhenOutOfStock, setAutoPauseWhenOutOfStock] = useState(true);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -40,10 +43,17 @@ export default function FarmerHubPage() {
   const [editStockKg, setEditStockKg] = useState("");
   const [editMinOrderKg, setEditMinOrderKg] = useState("");
   const [editBasePrice, setEditBasePrice] = useState("");
+  const [editLowStockThresholdKg, setEditLowStockThresholdKg] = useState("");
+  const [editDailyAutoRestockKg, setEditDailyAutoRestockKg] = useState("");
+  const [editAutoPause, setEditAutoPause] = useState(true);
   const [editImageUrls, setEditImageUrls] = useState<string[]>([]);
   const [uploadingEditPhoto, setUploadingEditPhoto] = useState(false);
   const [editTiers, setEditTiers] = useState<{ minKg: string; price: string }[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const [historyProductId, setHistoryProductId] = useState<string | null>(null);
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const loadMine = useCallback(async () => {
     if (!user) return;
@@ -123,10 +133,15 @@ export default function FarmerHubPage() {
         },
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
         priceTiers,
+        lowStockThresholdKg: lowStockThresholdKg ? Number(lowStockThresholdKg) : undefined,
+        autoPauseWhenOutOfStock,
+        dailyAutoRestockKg: dailyAutoRestockKg ? Number(dailyAutoRestockKg) : undefined,
       });
 
       setTitle("");
       setDescription("");
+      setLowStockThresholdKg("");
+      setDailyAutoRestockKg("");
       setImageUrls([]);
       await loadMine();
     } catch (err) {
@@ -146,6 +161,17 @@ export default function FarmerHubPage() {
     setEditStockKg(String(product.availableStockKg));
     setEditMinOrderKg(String(product.minOrderKg));
     setEditBasePrice(String(toDisplayAmount(product.basePricePerKg)));
+    setEditLowStockThresholdKg(
+      product.lowStockThresholdKg !== undefined && product.lowStockThresholdKg !== null
+        ? String(product.lowStockThresholdKg)
+        : ""
+    );
+    setEditDailyAutoRestockKg(
+      product.dailyAutoRestockKg !== undefined && product.dailyAutoRestockKg !== null
+        ? String(product.dailyAutoRestockKg)
+        : ""
+    );
+    setEditAutoPause(product.autoPauseWhenOutOfStock ?? true);
     setEditImageUrls(product.imageUrls ? [...product.imageUrls] : []);
     setEditTiers(
       product.priceTiers.map((t) => ({
@@ -174,6 +200,11 @@ export default function FarmerHubPage() {
         imageUrls: editImageUrls,
         priceTiers,
         rowVersion: product.rowVersion,
+        lowStockThresholdKg: editLowStockThresholdKg ? Number(editLowStockThresholdKg) : undefined,
+        clearLowStockThreshold: !editLowStockThresholdKg,
+        autoPauseWhenOutOfStock: editAutoPause,
+        dailyAutoRestockKg: editDailyAutoRestockKg ? Number(editDailyAutoRestockKg) : undefined,
+        clearDailyAutoRestock: !editDailyAutoRestockKg,
       });
       setEditingId(null);
       await loadMine();
@@ -205,6 +236,23 @@ export default function FarmerHubPage() {
       await loadMine();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.farmer.stockError);
+    }
+  }
+
+  async function handleToggleStockHistory(productId: string) {
+    if (historyProductId === productId) {
+      setHistoryProductId(null);
+      return;
+    }
+    setHistoryProductId(productId);
+    setLoadingHistory(true);
+    try {
+      const res = await productsApi.listStockMovements(productId, 15);
+      setStockMovements(res.items);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load stock history.");
+    } finally {
+      setLoadingHistory(false);
     }
   }
 
@@ -443,6 +491,49 @@ export default function FarmerHubPage() {
               <span>{t.farmer.organicLabel}</span>
             </label>
 
+            {/* Auto Stock Control Settings */}
+            <div className="space-y-2 rounded-xl border border-[#E2E8E4] bg-[#F7FAF8] p-3">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs">
+                  <span className="font-semibold text-stone-700">
+                    {t.stock.lowStockThresholdLabel}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={lowStockThresholdKg}
+                    onChange={(e) => setLowStockThresholdKg(e.target.value)}
+                    placeholder="Auto (2× min)"
+                    className="mt-1 w-full rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+                <label className="text-xs">
+                  <span className="font-semibold text-stone-700">
+                    {t.stock.dailyAutoRestockLabel}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={dailyAutoRestockKg}
+                    onChange={(e) => setDailyAutoRestockKg(e.target.value)}
+                    placeholder="Optional"
+                    className="mt-1 w-full rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={autoPauseWhenOutOfStock}
+                  onChange={(e) => setAutoPauseWhenOutOfStock(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#1B4332]"
+                />
+                <span>{t.stock.autoPauseLabel}</span>
+              </label>
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-stone-700">
                 {t.farmer.photosLabel}
@@ -538,6 +629,21 @@ export default function FarmerHubPage() {
                         >
                           {p.isActive ? t.farmer.activeBadge : t.farmer.pausedBadge}
                         </span>
+                        {p.stockStatus === "AutoPaused" && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                            {t.stock.autoPausedBadge}
+                          </span>
+                        )}
+                        {p.stockStatus === "LowStock" && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                            {t.stock.lowStockBadge}
+                          </span>
+                        )}
+                        {p.stockStatus === "OutOfStock" && (
+                          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+                            {t.stock.outOfStockBadge}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-xs text-stone-500">
                         {translateCategory(p.category)} • {t.farmer.stockPrefix}{" "}
@@ -571,6 +677,15 @@ export default function FarmerHubPage() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => void handleToggleStockHistory(p.id)}
+                      className="rounded-lg border border-[#D4DFD7] px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-[#F7FAF8]"
+                    >
+                      {historyProductId === p.id
+                        ? t.stock.closeHistoryButton
+                        : t.stock.stockHistoryButton}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => startEditing(p)}
                       className="rounded-lg border border-[#1B4332] px-2.5 py-1 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
                     >
@@ -592,6 +707,40 @@ export default function FarmerHubPage() {
                     </button>
                   </div>
                 </div>
+
+                {historyProductId === p.id && (
+                  <div className="mt-3 rounded-xl border border-[#E2E8E4] bg-[#FAF9F6] p-3 text-xs">
+                    {loadingHistory ? (
+                      <p className="text-stone-500">...</p>
+                    ) : stockMovements.length === 0 ? (
+                      <p className="text-stone-500">{t.stock.noMovements}</p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {stockMovements.map((m) => (
+                          <div
+                            key={m.id}
+                            className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF2EF] pb-1.5 last:border-b-0 last:pb-0"
+                          >
+                            <div>
+                              <span className="font-semibold text-[#1B4332]">
+                                {m.movementType}
+                              </span>
+                              {m.reason && (
+                                <span className="ml-1.5 text-stone-500">{m.reason}</span>
+                              )}
+                            </div>
+                            <span className="whitespace-nowrap font-mono text-[11px] text-stone-700">
+                              {m.deltaKg >= 0 ? `+${m.deltaKg}` : m.deltaKg} {t.common.kg} →{" "}
+                              <strong>
+                                {m.balanceAfterKg} {t.common.kg}
+                              </strong>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {editingId === p.id && (
                   <div className="mt-4 space-y-3 rounded-xl border border-[#DCE6DF] bg-[#FAF9F6] p-3.5 text-xs">
@@ -746,6 +895,46 @@ export default function FarmerHubPage() {
                           </button>
                         </div>
                       ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <label>
+                        <span className="font-semibold text-stone-700">
+                          {t.stock.lowStockThresholdLabel}
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={editLowStockThresholdKg}
+                          onChange={(e) => setEditLowStockThresholdKg(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label>
+                        <span className="font-semibold text-stone-700">
+                          {t.stock.dailyAutoRestockLabel}
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={editDailyAutoRestockKg}
+                          onChange={(e) => setEditDailyAutoRestockKg(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[#D4DFD7] bg-white px-2.5 py-1.5"
+                        />
+                      </label>
+                      <label className="flex items-end gap-2 pb-1.5">
+                        <input
+                          type="checkbox"
+                          checked={editAutoPause}
+                          onChange={(e) => setEditAutoPause(e.target.checked)}
+                          className="h-4 w-4 accent-[#1B4332]"
+                        />
+                        <span className="font-semibold text-stone-700">
+                          {t.stock.autoPauseLabel}
+                        </span>
+                      </label>
                     </div>
 
                     <div className="flex justify-end gap-2">

@@ -5,15 +5,38 @@ import Link from "next/link";
 import { adminApi, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/lib/i18n";
-import type { AdminUserItem, UserRole } from "@/lib/types";
+import type {
+  AdminUserItem,
+  FarmerReview,
+  FraudAlert,
+  FraudAlertSeverity,
+  FraudAlertStatus,
+  ReviewModerationStatus,
+  UserRole,
+} from "@/lib/types";
 
 export default function AdminVerifyPage() {
   const { user } = useAuth();
-  const { t, translateRole } = useLanguage();
+  const { t, dateLocale, translateRole } = useLanguage();
+  const [activeTab, setActiveTab] = useState<"users" | "fraud" | "reviews">("users");
+
+  // Users tab state
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [filterVerified, setFilterVerified] = useState<"" | "false" | "true">("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+
+  // Fraud Alerts tab state
+  const [alerts, setAlerts] = useState<FraudAlert[]>([]);
+  const [alertStatus, setAlertStatus] = useState<"" | FraudAlertStatus>("Open");
+  const [alertSeverity, setAlertSeverity] = useState<"" | FraudAlertSeverity>("");
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+
+  // Reviews Moderation tab state
+  const [reviews, setReviews] = useState<FarmerReview[]>([]);
+  const [reviewStatus, setReviewStatus] = useState<"" | ReviewModerationStatus>("Flagged");
+  const [loadingReviews, setLoadingReviews] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
@@ -33,30 +56,98 @@ export default function AdminVerifyPage() {
     }
   }, [user, filterVerified, search]);
 
+  const loadAlerts = useCallback(async () => {
+    if (!user || user.role !== "Admin") return;
+    setLoadingAlerts(true);
+    setError(null);
+    try {
+      const res = await adminApi.listFraudAlerts({
+        status: alertStatus || undefined,
+        severity: alertSeverity || undefined,
+      });
+      setAlerts(res.items);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+    } finally {
+      setLoadingAlerts(false);
+    }
+  }, [user, alertStatus, alertSeverity]);
+
+  const loadReviews = useCallback(async () => {
+    if (!user || user.role !== "Admin") return;
+    setLoadingReviews(true);
+    setError(null);
+    try {
+      const res = await adminApi.listRatingsForModeration(reviewStatus || undefined);
+      setReviews(res.items);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, [user, reviewStatus]);
+
   useEffect(() => {
     if (!user || user.role !== "Admin") return;
     let active = true;
-    adminApi
-      .listUsers({
-        isVerified: filterVerified === "" ? "" : filterVerified === "true",
-        search: search || undefined,
-      })
-      .then((res) => {
-        if (!active) return;
-        setUsers(res.items);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+
+    if (activeTab === "users") {
+      adminApi
+        .listUsers({
+          isVerified: filterVerified === "" ? "" : filterVerified === "true",
+          search: search || undefined,
+        })
+        .then((res) => {
+          if (!active) return;
+          setUsers(res.items);
+          setError(null);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    } else if (activeTab === "fraud") {
+      adminApi
+        .listFraudAlerts({
+          status: alertStatus || undefined,
+          severity: alertSeverity || undefined,
+        })
+        .then((res) => {
+          if (!active) return;
+          setAlerts(res.items);
+          setError(null);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+        })
+        .finally(() => {
+          if (active) setLoadingAlerts(false);
+        });
+    } else {
+      adminApi
+        .listRatingsForModeration(reviewStatus || undefined)
+        .then((res) => {
+          if (!active) return;
+          setReviews(res.items);
+          setError(null);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+        })
+        .finally(() => {
+          if (active) setLoadingReviews(false);
+        });
+    }
+
     return () => {
       active = false;
     };
-  }, [user, filterVerified, search]);
+  }, [user, activeTab, filterVerified, search, alertStatus, alertSeverity, reviewStatus]);
 
   if (!user || user.role !== "Admin") {
     return (
@@ -81,33 +172,94 @@ export default function AdminVerifyPage() {
     }
   }
 
+  async function handleHighlightToggle(item: AdminUserItem) {
+    try {
+      const next = !item.isHighlighted;
+      await adminApi.highlightFarmer(item.id, {
+        isHighlighted: next,
+        highlightBadge: next ? "Featured Farm" : undefined,
+        highlightPriority: next ? 100 : 0,
+      });
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update highlight status.");
+    }
+  }
+
+  async function handleSuspendToggle(item: AdminUserItem) {
+    try {
+      const next = !item.isSuspended;
+      await adminApi.suspendUser(
+        item.id,
+        next,
+        next ? "Suspended by admin review" : undefined
+      );
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update suspension status.");
+    }
+  }
+
+  async function handleAlertAction(id: string, status: FraudAlertStatus) {
+    try {
+      await adminApi.resolveFraudAlert(id, status);
+      await loadAlerts();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update alert.");
+    }
+  }
+
+  async function handleReviewModeration(id: string, status: ReviewModerationStatus) {
+    try {
+      await adminApi.moderateRating(id, status);
+      await loadReviews();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to moderate review.");
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#1B4332]">{t.admin.title}</h1>
-          <p className="text-sm text-stone-500">
-            {t.admin.subtitle}
-          </p>
+          <p className="text-sm text-stone-500">{t.admin.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            placeholder={t.admin.searchPlaceholder}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
-          />
-          <select
-            value={filterVerified}
-            onChange={(e) => setFilterVerified(e.target.value as "" | "false" | "true")}
-            className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
+        <div className="inline-flex rounded-xl border border-[#D4DFD7] bg-white p-1 text-xs shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab("users")}
+            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+              activeTab === "users"
+                ? "bg-[#1B4332] text-white"
+                : "text-[#1F2933] hover:bg-[#E9F5EE]"
+            }`}
           >
-            <option value="">{t.admin.allStatuses}</option>
-            <option value="false">{t.admin.pendingVerification}</option>
-            <option value="true">{t.admin.verified}</option>
-          </select>
+            {t.trust.usersTab}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("fraud")}
+            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+              activeTab === "fraud"
+                ? "bg-[#1B4332] text-white"
+                : "text-[#1F2933] hover:bg-[#E9F5EE]"
+            }`}
+          >
+            {t.trust.fraudTab}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("reviews")}
+            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+              activeTab === "reviews"
+                ? "bg-[#1B4332] text-white"
+                : "text-[#1F2933] hover:bg-[#E9F5EE]"
+            }`}
+          >
+            {t.trust.reviewsTab}
+          </button>
         </div>
       </div>
 
@@ -117,93 +269,342 @@ export default function AdminVerifyPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-[#E2E8E4] bg-white shadow-xs">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-[#E2E8E4] bg-[#F7FAF8] text-xs uppercase text-stone-600">
-            <tr>
-              <th className="px-4 py-3">{t.admin.userCol}</th>
-              <th className="px-4 py-3">{t.admin.businessCol}</th>
-              <th className="px-4 py-3">{t.admin.roleCol}</th>
-              <th className="px-4 py-3">{t.admin.statusCol}</th>
-              <th className="px-4 py-3 text-right">{t.admin.actionsCol}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#F0F3F1]">
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
-                  {t.admin.loadingUsers}
-                </td>
-              </tr>
-            ) : users.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
-                  {t.admin.noUsers}
-                </td>
-              </tr>
-            ) : (
-              users.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-[#1F2933]">{item.fullName}</p>
-                    <p className="text-xs text-stone-500">{item.phoneNumber}</p>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-stone-600">
-                    {item.businessName ? (
-                      <>
-                        <p className="font-semibold text-[#1F2933]">{item.businessName}</p>
-                        <p>{item.region}</p>
-                      </>
-                    ) : (
-                      <span className="text-stone-400">{t.admin.noProfile}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-semibold">
-                      {translateRole(item.role)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        item.isVerified
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {item.isVerified ? t.common.verified : t.common.pending}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleVerifyToggle(item, !item.isVerified)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                          item.isVerified
-                            ? "border border-stone-300 text-stone-700 hover:bg-stone-100"
-                            : "bg-[#1B4332] text-white hover:bg-[#2D6A4F]"
-                        }`}
-                      >
-                        {item.isVerified ? t.admin.revoke : t.admin.approve}
-                      </button>
-                      {item.role !== "Driver" && item.role !== "Admin" && (
+      {activeTab === "users" && (
+        <>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <input
+              type="text"
+              placeholder={t.admin.searchPlaceholder}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
+            />
+            <select
+              value={filterVerified}
+              onChange={(e) => setFilterVerified(e.target.value as "" | "false" | "true")}
+              className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
+            >
+              <option value="">{t.admin.allStatuses}</option>
+              <option value="false">{t.admin.pendingVerification}</option>
+              <option value="true">{t.admin.verified}</option>
+            </select>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-[#E2E8E4] bg-white shadow-xs">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E2E8E4] bg-[#F7FAF8] text-xs uppercase text-stone-600">
+                <tr>
+                  <th className="px-4 py-3">{t.admin.userCol}</th>
+                  <th className="px-4 py-3">{t.admin.businessCol}</th>
+                  <th className="px-4 py-3">{t.admin.roleCol}</th>
+                  <th className="px-4 py-3">{t.admin.statusCol}</th>
+                  <th className="px-4 py-3 text-right">{t.admin.actionsCol}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0F3F1]">
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                      {t.admin.loadingUsers}
+                    </td>
+                  </tr>
+                ) : users.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                      {t.admin.noUsers}
+                    </td>
+                  </tr>
+                ) : (
+                  users.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-[#1F2933]">{item.fullName}</p>
+                        <p className="text-xs text-stone-500">{item.phoneNumber}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-stone-600">
+                        {item.businessName ? (
+                          <>
+                            <p className="font-semibold text-[#1F2933]">{item.businessName}</p>
+                            <p>
+                              {item.region}
+                              {item.role === "Farmer" && (item.reviewCount ?? 0) > 0
+                                ? ` • ★ ${(item.averageRating ?? 0).toFixed(1)} (${item.reviewCount})`
+                                : ""}
+                            </p>
+                          </>
+                        ) : (
+                          <span className="text-stone-400">{t.admin.noProfile}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-semibold">
+                          {translateRole(item.role)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              item.isVerified
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {item.isVerified ? t.common.verified : t.common.pending}
+                          </span>
+                          {item.isHighlighted && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              ★ {t.discovery.highlightedBadge}
+                            </span>
+                          )}
+                          {item.isSuspended && (
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+                              {t.trust.suspendedBadge}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-stone-500">
+                            {t.trust.trustScoreLabel}: {item.trustScore ?? 100}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleVerifyToggle(item, !item.isVerified)}
+                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                              item.isVerified
+                                ? "border border-stone-300 text-stone-700 hover:bg-stone-100"
+                                : "bg-[#1B4332] text-white hover:bg-[#2D6A4F]"
+                            }`}
+                          >
+                            {item.isVerified ? t.admin.revoke : t.admin.approve}
+                          </button>
+                          {item.role === "Farmer" && item.isVerified && (
+                            <button
+                              type="button"
+                              onClick={() => void handleHighlightToggle(item)}
+                              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                                item.isHighlighted
+                                  ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                  : "border border-[#D4DFD7] text-[#1B4332] hover:bg-[#E9F5EE]"
+                              }`}
+                            >
+                              {item.isHighlighted ? t.trust.unhighlightBtn : t.trust.highlightBtn}
+                            </button>
+                          )}
+                          {item.role !== "Admin" && (
+                            <button
+                              type="button"
+                              onClick={() => void handleSuspendToggle(item)}
+                              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                                item.isSuspended
+                                  ? "border border-emerald-300 bg-emerald-50 text-emerald-800"
+                                  : "border border-red-200 text-red-700 hover:bg-red-50"
+                              }`}
+                            >
+                              {item.isSuspended ? t.trust.unsuspendBtn : t.trust.suspendBtn}
+                            </button>
+                          )}
+                          {item.role !== "Driver" && item.role !== "Admin" && (
+                            <button
+                              type="button"
+                              onClick={() => void handleVerifyToggle(item, true, "Driver")}
+                              className="rounded-lg border border-[#D4DFD7] px-2.5 py-1.5 text-xs font-medium text-[#1B4332] hover:bg-[#E9F5EE]"
+                            >
+                              {t.admin.makeDriver}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {activeTab === "fraud" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap justify-end gap-2">
+            <select
+              value={alertStatus}
+              onChange={(e) => setAlertStatus(e.target.value as "" | FraudAlertStatus)}
+              className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
+            >
+              <option value="">{t.admin.allStatuses}</option>
+              <option value="Open">Open</option>
+              <option value="Investigating">Investigating</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Dismissed">Dismissed</option>
+            </select>
+            <select
+              value={alertSeverity}
+              onChange={(e) => setAlertSeverity(e.target.value as "" | FraudAlertSeverity)}
+              className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
+            >
+              <option value="">{t.trust.allSeverities}</option>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+
+          {loadingAlerts ? (
+            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-stone-500">
+              ...
+            </div>
+          ) : alerts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-8 text-center text-sm text-stone-500">
+              {t.trust.noAlerts}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {alerts.map((alert) => (
+                <div
+                  key={alert.id}
+                  className="rounded-2xl border border-[#E2E8E4] bg-white p-4 text-xs shadow-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-semibold ${
+                            alert.severity === "Critical" || alert.severity === "High"
+                              ? "bg-red-100 text-red-800"
+                              : alert.severity === "Medium"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-stone-100 text-stone-700"
+                          }`}
+                        >
+                          {alert.severity}
+                        </span>
+                        <span className="rounded bg-[#F1F5F2] px-2 py-0.5 font-mono font-semibold text-[#1B4332]">
+                          {alert.ruleCode}
+                        </span>
+                        <span className="text-stone-500">{alert.category}</span>
+                        <span className="text-stone-400">
+                          {new Date(alert.createdAt).toLocaleString(dateLocale)}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm font-medium text-[#1F2933]">{alert.summary}</p>
+                      {alert.subjectUserName && (
+                        <p className="mt-1 text-stone-500">
+                          {alert.subjectUserName} ({alert.subjectUserPhone})
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-semibold text-stone-700">
+                        {alert.status}
+                      </span>
+                      {alert.status === "Open" || alert.status === "Investigating" ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void handleAlertAction(alert.id, "Resolved")}
+                            className="rounded-lg bg-[#1B4332] px-2.5 py-1 font-semibold text-white hover:bg-[#2D6A4F]"
+                          >
+                            {t.trust.resolveBtn}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleAlertAction(alert.id, "Dismissed")}
+                            className="rounded-lg border border-[#D4DFD7] px-2.5 py-1 font-semibold text-stone-600 hover:bg-stone-100"
+                          >
+                            {t.trust.dismissBtn}
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "reviews" && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <select
+              value={reviewStatus}
+              onChange={(e) => setReviewStatus(e.target.value as "" | ReviewModerationStatus)}
+              className="rounded-xl border border-[#D4DFD7] bg-white px-3 py-2 text-sm"
+            >
+              <option value="">{t.admin.allStatuses}</option>
+              <option value="Flagged">Flagged</option>
+              <option value="Published">Published</option>
+              <option value="Hidden">Hidden</option>
+            </select>
+          </div>
+
+          {loadingReviews ? (
+            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-stone-500">
+              ...
+            </div>
+          ) : reviews.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-8 text-center text-sm text-stone-500">
+              {t.trust.noReviewsToModerate}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {reviews.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="rounded-2xl border border-[#E2E8E4] bg-white p-4 text-xs shadow-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#1F2933]">
+                          {rev.restaurantName || "Buyer"}
+                        </span>
+                        <span className="font-semibold text-amber-600">
+                          ★ {rev.overallRating.toFixed(1)}
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                          {rev.moderationStatus}
+                        </span>
+                      </div>
+                      {rev.comment && <p className="mt-1.5 text-sm text-stone-700">{rev.comment}</p>}
+                      {rev.moderationNote && (
+                        <p className="mt-1 text-red-700">{rev.moderationNote}</p>
+                      )}
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      {rev.moderationStatus !== "Published" && (
                         <button
                           type="button"
-                          onClick={() => void handleVerifyToggle(item, true, "Driver")}
-                          className="rounded-lg border border-[#D4DFD7] px-2.5 py-1.5 text-xs font-medium text-[#1B4332] hover:bg-[#E9F5EE]"
+                          onClick={() => void handleReviewModeration(rev.id, "Published")}
+                          className="rounded-lg bg-[#1B4332] px-3 py-1.5 font-semibold text-white hover:bg-[#2D6A4F]"
                         >
-                          {t.admin.makeDriver}
+                          {t.trust.publishReviewBtn}
+                        </button>
+                      )}
+                      {rev.moderationStatus !== "Hidden" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleReviewModeration(rev.id, "Hidden")}
+                          className="rounded-lg border border-red-200 px-3 py-1.5 font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          {t.trust.hideReviewBtn}
                         </button>
                       )}
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
