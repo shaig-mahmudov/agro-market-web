@@ -1,12 +1,17 @@
 import type {
   AdminUserItem,
   AuthResponse,
+  BuyerRequest,
+  BuyerRequestOffer,
+  BuyerRequestStatus,
+  BuyerType,
   CheckoutGroup,
   DeliveryRun,
   DeliveryRunStatus,
   FarmerDirectoryItem,
   FarmerReview,
   FarmerReviewsPage,
+  FarmerSentOfferItem,
   FraudAlert,
   FraudAlertCategory,
   FraudAlertSeverity,
@@ -674,4 +679,122 @@ export const logisticsApi = {
       auth: true,
       body: JSON.stringify({ status }),
     }),
+};
+
+export const buyerRequestsApi = {
+  list: (params?: {
+    search?: string;
+    category?: string;
+    buyerType?: BuyerType | "";
+    region?: string;
+    status?: BuyerRequestStatus | "All" | "";
+    neededWithinDays?: number;
+    maxNeededDate?: string;
+    minQuantityKg?: number;
+    organicOnly?: boolean;
+    sortBy?: string;
+    page?: number;
+    pageSize?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.category) qs.set("category", params.category);
+    if (params?.buyerType) qs.set("buyerType", params.buyerType);
+    if (params?.region) qs.set("region", params.region);
+    if (params?.status) qs.set("status", params.status);
+    if (params?.neededWithinDays !== undefined) {
+      qs.set("neededWithinDays", String(params.neededWithinDays));
+    }
+    if (params?.maxNeededDate) qs.set("maxNeededDate", params.maxNeededDate);
+    if (params?.minQuantityKg !== undefined) {
+      qs.set("minQuantityKg", String(params.minQuantityKg));
+    }
+    if (params?.organicOnly) qs.set("organicOnly", "true");
+    if (params?.sortBy) qs.set("sortBy", params.sortBy);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.pageSize) qs.set("pageSize", String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch<PagedResult<BuyerRequest>>(`/api/buyer-requests${suffix}`, {
+      auth: true,
+    });
+  },
+
+  listMine: (page = 1, pageSize = 20) =>
+    apiFetch<PagedResult<BuyerRequest>>(
+      `/api/buyer-requests/mine?page=${page}&pageSize=${pageSize}`,
+      { auth: true }
+    ),
+
+  listMyOffers: (page = 1, pageSize = 20) =>
+    apiFetch<PagedResult<FarmerSentOfferItem>>(
+      `/api/buyer-requests/my-offers?page=${page}&pageSize=${pageSize}`,
+      { auth: true }
+    ),
+
+  create: (payload: {
+    buyerType: BuyerType;
+    category: string;
+    productName: string;
+    quantityKg: number;
+    neededByDate: string;
+    region: string;
+    deliveryAddress?: string;
+    targetMaxPricePerKg?: number;
+    fulfillmentType?: FulfillmentType;
+    isOrganicPreferred?: boolean;
+    contactPhone?: string;
+    notes?: string;
+  }) =>
+    apiFetch<BuyerRequest>("/api/buyer-requests", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(payload),
+    }),
+
+  updateStatus: (id: string, status: BuyerRequestStatus) =>
+    apiFetch<BuyerRequest>(`/api/buyer-requests/${id}/status`, {
+      method: "PATCH",
+      auth: true,
+      body: JSON.stringify({ status }),
+    }),
+
+  remove: (id: string) =>
+    apiFetch<void>(`/api/buyer-requests/${id}`, {
+      method: "DELETE",
+      auth: true,
+    }),
+
+  submitOffer: (
+    requestId: string,
+    payload: {
+      offeredPricePerKg: number;
+      availableQuantityKg: number;
+      proposedDeliveryDate: string;
+      message?: string;
+    }
+  ) =>
+    apiFetch<BuyerRequestOffer>(`/api/buyer-requests/${requestId}/offers`, {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(payload),
+    }),
+
+  respondOffer: (requestId: string, offerId: string, accept: boolean) =>
+    apiFetch<BuyerRequest>(
+      `/api/buyer-requests/${requestId}/offers/${offerId}/respond`,
+      {
+        method: "PATCH",
+        auth: true,
+        body: JSON.stringify({ accept }),
+      }
+    ),
+
+  withdrawOffer: (requestId: string, offerId: string) =>
+    apiFetch<BuyerRequestOffer>(
+      `/api/buyer-requests/${requestId}/offers/${offerId}/withdraw`,
+      {
+        method: "PATCH",
+        auth: true,
+      }
+    ),
 };

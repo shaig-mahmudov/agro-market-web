@@ -295,6 +295,24 @@ export default function FarmerHubPage() {
 
   return (
     <div className="space-y-6">
+      {/* Quick Customer Discovery Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#B7E4C7] bg-[#E9F5EE] p-4">
+        <div>
+          <p className="text-sm font-bold text-[#1B4332]">
+            {t.requests.farmerHubBannerTitle}
+          </p>
+          <p className="mt-0.5 text-xs text-[#2D6A4F]">
+            {t.requests.farmerHubBannerSubtitle}
+          </p>
+        </div>
+        <Link
+          href="/requests"
+          className="shrink-0 rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F]"
+        >
+          {t.requests.farmerHubBannerBtn} →
+        </Link>
+      </div>
+
       {!user.isVerified && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           {t.farmer.pendingBanner}

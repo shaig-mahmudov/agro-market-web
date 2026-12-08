@@ -50,6 +50,9 @@ export function Navbar() {
             <Link href="/" className={navLinkClass("/")}>
               {t.nav.produceCatalog}
             </Link>
+            <Link href="/requests" className={navLinkClass("/requests")}>
+              {t.nav.buyerRequests}
+            </Link>
             {user && (
               <Link href="/orders" className={navLinkClass("/orders")}>
                 {t.nav.orders}
@@ -176,6 +179,9 @@ export function Navbar() {
       <nav className="flex items-center gap-1 overflow-x-auto border-t border-[#E2E8E4] px-4 py-2 md:hidden">
         <Link href="/" className={navLinkClass("/")}>
           {t.nav.mobileCatalog}
+        </Link>
+        <Link href="/requests" className={navLinkClass("/requests")}>
+          {t.nav.mobileRequests}
         </Link>
         {user && (
           <Link href="/orders" className={navLinkClass("/orders")}>

@@ -273,14 +273,22 @@ export default function CatalogPage() {
                 {t.catalog.heroSubtitle}
               </p>
             </div>
-            {!user && (
+            <div className="flex flex-wrap items-center gap-2.5">
               <Link
-                href="/login"
-                className="rounded-xl bg-[#52B788] px-4 py-2.5 text-sm font-semibold text-[#081C15] hover:bg-[#74C69D]"
+                href="/requests"
+                className="rounded-xl border border-[#74C69D]/60 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20"
               >
-                {t.catalog.heroSignIn}
+                {t.requests.catalogCtaBtn}
               </Link>
-            )}
+              {!user && (
+                <Link
+                  href="/login"
+                  className="rounded-xl bg-[#52B788] px-4 py-2.5 text-sm font-semibold text-[#081C15] hover:bg-[#74C69D]"
+                >
+                  {t.catalog.heroSignIn}
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 

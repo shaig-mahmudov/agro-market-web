@@ -375,3 +375,67 @@ export interface DeliveryRun {
   orders: DeliveryRunOrderSummary[];
 }
 
+export type BuyerType = "Restaurant" | "Market" | "Wholesaler" | "Individual" | "Other";
+export type BuyerRequestStatus = "Open" | "Fulfilled" | "Cancelled" | "Expired";
+export type BuyerRequestOfferStatus = "Pending" | "Accepted" | "Rejected" | "Withdrawn";
+
+export interface BuyerRequestBuyerSummary {
+  id: string;
+  fullName: string;
+  businessName: string | null;
+  region: string | null;
+  isVerified: boolean;
+  phoneNumber: string | null;
+}
+
+export interface BuyerRequestOffer {
+  id: string;
+  buyerRequestId: string;
+  farmerId: string;
+  farmerName: string;
+  farmerBusinessName: string | null;
+  farmerRegion: string | null;
+  farmerPhoneNumber: string | null;
+  farmerAverageRating: number;
+  farmerReviewCount: number;
+  farmerIsVerified: boolean;
+  offeredPricePerKg: number;
+  availableQuantityKg: number;
+  proposedDeliveryDate: string;
+  message: string | null;
+  status: BuyerRequestOfferStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BuyerRequest {
+  id: string;
+  buyerId: string;
+  buyerType: BuyerType;
+  category: string;
+  productName: string;
+  quantityKg: number;
+  neededByDate: string;
+  region: string;
+  deliveryAddress: string | null;
+  targetMaxPricePerKg: number | null;
+  fulfillmentType: FulfillmentType;
+  isOrganicPreferred: boolean;
+  contactPhone: string | null;
+  notes: string | null;
+  status: BuyerRequestStatus;
+  acceptedOfferId: string | null;
+  offerCount: number;
+  lowestOfferPricePerKg: number | null;
+  createdAt: string;
+  updatedAt: string;
+  buyer: BuyerRequestBuyerSummary;
+  myOffer: BuyerRequestOffer | null;
+  offers: BuyerRequestOffer[];
+}
+
+export interface FarmerSentOfferItem {
+  offer: BuyerRequestOffer;
+  request: BuyerRequest;
+}
+

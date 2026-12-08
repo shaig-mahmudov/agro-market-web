@@ -68,6 +68,21 @@ const REVIEW_COMMENT_AZ: Record<string, string> = {
     "Təzə pomidorlar və vaxtında çatdırılma!",
 };
 
+const BUYER_REQUEST_NOTE_AZ: Record<string, string> = {
+  "need firm, ripe pink tomatoes in 15kg wooden crates for weekend grill menu.":
+    "Həftəsonu manqal menyusu üçün 15 kq taxta yeşiklərdə bərk, yetişmiş çəhrayı pomidor lazımdır.",
+  "clean medium-to-large potatoes packed in 25kg mesh sacks for retail shelf.":
+    "Satış rəfi üçün 25 kq torlu kisələrdə təmiz, orta və iri ölçülü kartof lazımdır.",
+  "urgent morning delivery before 08:30 — coriander, dill, purple basil, and tarragon.":
+    "Təcili səhər saat 08:30-a qədər çatdırılma — keşniş, şüyüd, bənövşəyi reyhan və tərxun.",
+  "grade a crisp orchard apples sorted in ventilated cartons for bulk distribution.":
+    "Topdan paylama üçün havalandırılan kartonlarda çeşidlənmiş A sort xırçıltılı bağ alması.",
+  "sweet seedless mandarins for a family gathering; happy to pick up locally.":
+    "Ailə məclisi üçün şirin, çəyirdəksiz naringi; yerində özüm götürə bilərəm.",
+  "fresh dawn-harvested zira pink tomatoes ready in 15kg wooden crates.":
+    "Sübh tezdən yığılmış təzə Zirə çəhrayı pomidorları 15 kq taxta yeşiklərdə hazırdır.",
+};
+
 const ALERT_CATEGORY_LABELS: Record<FraudAlertCategory, { en: string; az: string }> = {
   Auth: { en: "Auth", az: "Giriş / OTP" },
   Order: { en: "Order", az: "Sifariş" },
@@ -345,6 +360,16 @@ export function localizeReviewComment(
   if (lang !== "az") return comment;
   const key = comment.trim().toLowerCase();
   return REVIEW_COMMENT_AZ[key] ?? comment;
+}
+
+export function localizeBuyerRequestNote(
+  note: string | null | undefined,
+  lang: "en" | "az"
+): string | null {
+  if (!note) return null;
+  if (lang !== "az") return note;
+  const key = note.trim().toLowerCase();
+  return BUYER_REQUEST_NOTE_AZ[key] ?? note;
 }
 
 export function localizeModerationNote(
