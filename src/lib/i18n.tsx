@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import type {
   DeliveryRunStatus,
+  FraudAlertCategory,
   FraudAlertSeverity,
   FraudAlertStatus,
   FulfillmentType,
@@ -20,16 +21,19 @@ import type {
   UserRole,
 } from "./types";
 import {
+  localizeAlertCategory,
   localizeAlertSeverity,
   localizeAlertStatus,
   localizeFarmName,
   localizeGrade,
   localizeHighlightBadge,
+  localizeModerationNote,
   localizeModerationStatus,
   localizePackaging,
   localizeProductDescription,
   localizeProductTitle,
   localizeRegion,
+  localizeReviewComment,
   localizeStockMovementType,
 } from "./localize";
 
@@ -528,6 +532,11 @@ const en = {
     replyPlaceholder: "Write a public reply to this buyer review...",
     sendReply: "Post Reply",
     reviewsCountSuffix: "reviews",
+    verifiedBuyerFallback: "Verified Buyer",
+    buyerFallback: "Buyer",
+    loadReviewsError: "Failed to load reviews.",
+    submitError: "Failed to submit rating.",
+    replyError: "Failed to post reply.",
   },
   stock: {
     lowStockBadge: "Low Stock",
@@ -561,6 +570,7 @@ const en = {
     hideReviewBtn: "Hide",
     noReviewsToModerate: "No reviews in moderation queue.",
     allSeverities: "All Severities",
+    moderateError: "Failed to moderate review.",
   },
 };
 
@@ -1024,6 +1034,11 @@ const az: Translations = {
     replyPlaceholder: "Alıcı rəyinə ictimai cavab yazın...",
     sendReply: "Cavab Göndər",
     reviewsCountSuffix: "rəy",
+    verifiedBuyerFallback: "Təsdiqlənmiş Alıcı",
+    buyerFallback: "Alıcı",
+    loadReviewsError: "Rəylər yüklənə bilmədi.",
+    submitError: "Qiymətləndirmə göndərilə bilmədi.",
+    replyError: "Cavab göndərilə bilmədi.",
   },
   stock: {
     lowStockBadge: "Az Stok",
@@ -1057,6 +1072,7 @@ const az: Translations = {
     hideReviewBtn: "Gizlət",
     noReviewsToModerate: "Moderasiya gözləyən rəy yoxdur.",
     allSeverities: "Bütün Səviyyələr",
+    moderateError: "Rəy moderasiyası yenilənə bilmədi.",
   },
 };
 
@@ -1084,7 +1100,10 @@ interface LanguageContextValue {
   translateStockMovementType: (type: StockMovementType) => string;
   translateAlertStatus: (status: FraudAlertStatus) => string;
   translateAlertSeverity: (severity: FraudAlertSeverity) => string;
+  translateAlertCategory: (category: FraudAlertCategory) => string;
   translateModerationStatus: (status: ReviewModerationStatus) => string;
+  translateReviewComment: (comment: string | null | undefined) => string | null;
+  translateModerationNote: (note: string | null | undefined) => string | null;
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -1196,8 +1215,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
+  const translateAlertCategory = useCallback(
+    (category: FraudAlertCategory) => localizeAlertCategory(category, lang),
+    [lang]
+  );
+
   const translateModerationStatus = useCallback(
     (status: ReviewModerationStatus) => localizeModerationStatus(status, lang),
+    [lang]
+  );
+
+  const translateReviewComment = useCallback(
+    (comment: string | null | undefined) => localizeReviewComment(comment, lang),
+    [lang]
+  );
+
+  const translateModerationNote = useCallback(
+    (note: string | null | undefined) => localizeModerationNote(note, lang),
     [lang]
   );
 
@@ -1225,7 +1259,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         translateStockMovementType,
         translateAlertStatus,
         translateAlertSeverity,
+        translateAlertCategory,
         translateModerationStatus,
+        translateReviewComment,
+        translateModerationNote,
       }}
     >
       {children}

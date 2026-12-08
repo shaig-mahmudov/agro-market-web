@@ -9,9 +9,11 @@ import {
 import {
   localizeFarmName,
   localizeGrade,
+  localizeModerationNote,
   localizePackaging,
   localizeProductTitle,
   localizeRegion,
+  localizeReviewComment,
 } from "./localize.ts";
 
 test("normalizeSearchText handles Azerbaijani letters and Turkic I", () => {
@@ -102,4 +104,15 @@ test("localize helpers translate product titles, farms, regions, grades, and pac
   assert.equal(localizeRegion("Guba-Khachmaz", "az"), "Quba-Xaçmaz");
   assert.equal(localizeGrade("Grade A (Extra)", "az"), "A Sort (Ekstra)");
   assert.equal(localizePackaging("15 kg wooden crate", "az"), "15 kq taxta yeşik");
+  assert.equal(
+    localizeReviewComment(
+      "Dawn-harvested tomatoes arrived crisp and uniform in weight. Excellent crate packaging for kitchen prep.",
+      "az"
+    ),
+    "Sübh tezdən yığılmış pomidorlar təzə, xırçıltılı və çəkisi tam uyğun gəldi. Mətbəx hazırlığı üçün yeşik qablaşdırması əla idi."
+  );
+  assert.equal(
+    localizeModerationNote("Review burst detected (3 reviews within 30 minutes).", "az"),
+    "Qısa müddətdə çoxsaylı rəy aşkarlandı (30 dəqiqə ərzində 3 rəy)."
+  );
 });

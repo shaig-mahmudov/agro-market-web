@@ -16,7 +16,7 @@ export function FarmerReviewsModal({
   farmerName,
   onClose,
 }: FarmerReviewsModalProps) {
-  const { t, dateLocale } = useLanguage();
+  const { t, dateLocale, translateFarmName, translateReviewComment } = useLanguage();
   const [data, setData] = useState<FarmerReviewsPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function FarmerReviewsModal({
         if (active) setData(res);
       })
       .catch((err) => {
-        if (active) setError(err instanceof ApiError ? err.message : "Failed to load reviews");
+        if (active) setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -58,7 +58,9 @@ export function FarmerReviewsModal({
             <p className="text-xs font-semibold uppercase tracking-wider text-[#2D6A4F]">
               {t.ratings.reviewsModalTitle}
             </p>
-            <h2 className="mt-0.5 text-xl font-bold text-[#1B4332]">{farmerName}</h2>
+            <h2 className="mt-0.5 text-xl font-bold text-[#1B4332]">
+              {translateFarmName(farmerName) || farmerName}
+            </h2>
           </div>
           <button
             type="button"
@@ -73,7 +75,7 @@ export function FarmerReviewsModal({
           <div className="py-10 text-center text-sm text-stone-500">...</div>
         ) : error ? (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
-            {error}
+            {error === "__LOAD_ERROR__" ? t.ratings.loadReviewsError : error}
           </div>
         ) : data ? (
           <div className="mt-4 space-y-5">
@@ -129,7 +131,7 @@ export function FarmerReviewsModal({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-[#1F2933]">
-                        {review.restaurantName || "Verified Buyer"}
+                        {translateFarmName(review.restaurantName) || t.ratings.verifiedBuyerFallback}
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-amber-600">
@@ -142,7 +144,9 @@ export function FarmerReviewsModal({
                     </div>
 
                     {review.comment && (
-                      <p className="mt-2 text-sm text-stone-700">{review.comment}</p>
+                      <p className="mt-2 text-sm text-stone-700">
+                        {translateReviewComment(review.comment)}
+                      </p>
                     )}
 
                     <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-stone-500">
@@ -157,6 +161,12 @@ export function FarmerReviewsModal({
                       </span>
                       <span className="rounded bg-stone-100 px-2 py-0.5">
                         {t.ratings.deliveryLabel}: {review.deliveryRating}/5
+                      </span>
+                      <span className="rounded bg-stone-100 px-2 py-0.5">
+                        {t.ratings.communicationLabel}: {review.communicationRating}/5
+                      </span>
+                      <span className="rounded bg-stone-100 px-2 py-0.5">
+                        {t.ratings.valueLabel}: {review.valueRating}/5
                       </span>
                     </div>
 

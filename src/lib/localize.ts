@@ -1,4 +1,5 @@
 import type {
+  FraudAlertCategory,
   FraudAlertSeverity,
   FraudAlertStatus,
   ReviewModerationStatus,
@@ -55,6 +56,25 @@ const FARM_NAME_AZ: Record<string, string> = {
   "sheki walnut & orchard co.": "Şəki Qoz və Meyvə Bağları",
   "agromarket operations hq": "AgroMarket Əməliyyat Mərkəzi",
   "baku cold-chain fleet": "Bakı Soyuq Zəncir Donanması",
+  "caspian bistro & grill": "Xəzər Bistro & Qril",
+  "icherisheher courtyard kitchen": "İçərişəhər Həyət Mətbəxi",
+  "port baku artisan cafe": "Port Baku Artizan Kafe",
+};
+
+const REVIEW_COMMENT_AZ: Record<string, string> = {
+  "dawn-harvested tomatoes arrived crisp and uniform in weight. excellent crate packaging for kitchen prep.":
+    "Sübh tezdən yığılmış pomidorlar təzə, xırçıltılı və çəkisi tam uyğun gəldi. Mətbəx hazırlığı üçün yeşik qablaşdırması əla idi.",
+  "crisp tomatoes and punctual delivery!":
+    "Təzə pomidorlar və vaxtında çatdırılma!",
+};
+
+const ALERT_CATEGORY_LABELS: Record<FraudAlertCategory, { en: string; az: string }> = {
+  Auth: { en: "Auth", az: "Giriş / OTP" },
+  Order: { en: "Order", az: "Sifariş" },
+  Review: { en: "Review", az: "Rəy" },
+  Inventory: { en: "Inventory", az: "Stok" },
+  Delivery: { en: "Delivery", az: "Çatdırılma" },
+  Profile: { en: "Profile", az: "Profil" },
 };
 
 const REGION_AZ: Record<string, string> = {
@@ -308,4 +328,46 @@ export function localizeModerationStatus(
   lang: "en" | "az"
 ): string {
   return MODERATION_STATUS_LABELS[status]?.[lang] ?? status;
+}
+
+export function localizeAlertCategory(
+  category: FraudAlertCategory,
+  lang: "en" | "az"
+): string {
+  return ALERT_CATEGORY_LABELS[category]?.[lang] ?? category;
+}
+
+export function localizeReviewComment(
+  comment: string | null | undefined,
+  lang: "en" | "az"
+): string | null {
+  if (!comment) return null;
+  if (lang !== "az") return comment;
+  const key = comment.trim().toLowerCase();
+  return REVIEW_COMMENT_AZ[key] ?? comment;
+}
+
+export function localizeModerationNote(
+  note: string | null | undefined,
+  lang: "en" | "az"
+): string | null {
+  if (!note) return null;
+  if (lang !== "az") return note;
+  return note
+    .replace(
+      /Buyer and farmer share the same Tax ID\./gi,
+      "Alıcı və fermer eyni VÖEN-i paylaşır."
+    )
+    .replace(
+      /Buyer and farmer share the same business address\./gi,
+      "Alıcı və fermer eyni biznes ünvanını paylaşır."
+    )
+    .replace(
+      /Review burst detected \((\d+) reviews within (\d+) minutes\)\./gi,
+      "Qısa müddətdə çoxsaylı rəy aşkarlandı ($2 dəqiqə ərzində $1 rəy)."
+    )
+    .replace(
+      /High review velocity from IP ([^\s.]+)\./gi,
+      "$1 IP ünvanından yüksək rəy tezliyi aşkarlandı."
+    );
 }

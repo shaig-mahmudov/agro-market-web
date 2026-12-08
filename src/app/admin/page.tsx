@@ -25,7 +25,10 @@ export default function AdminVerifyPage() {
     translateRegion,
     translateAlertStatus,
     translateAlertSeverity,
+    translateAlertCategory,
     translateModerationStatus,
+    translateReviewComment,
+    translateModerationNote,
   } = useLanguage();
   const [activeTab, setActiveTab] = useState<"users" | "fraud" | "reviews">("users");
 
@@ -223,7 +226,7 @@ export default function AdminVerifyPage() {
       await adminApi.moderateRating(id, status);
       await loadReviews();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to moderate review.");
+      setError(err instanceof ApiError ? err.message : t.trust.moderateError);
     }
   }
 
@@ -496,7 +499,9 @@ export default function AdminVerifyPage() {
                         <span className="rounded bg-[#F1F5F2] px-2 py-0.5 font-mono font-semibold text-[#1B4332]">
                           {alert.ruleCode}
                         </span>
-                        <span className="text-stone-500">{alert.category}</span>
+                        <span className="text-stone-500">
+                          {translateAlertCategory(alert.category)}
+                        </span>
                         <span className="text-stone-400">
                           {new Date(alert.createdAt).toLocaleString(dateLocale)}
                         </span>
@@ -574,7 +579,7 @@ export default function AdminVerifyPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-[#1F2933]">
-                          {rev.restaurantName || "Buyer"}
+                          {translateFarmName(rev.restaurantName) || t.ratings.buyerFallback}
                         </span>
                         <span className="font-semibold text-amber-600">
                           ★ {rev.overallRating.toFixed(1)}
@@ -583,9 +588,15 @@ export default function AdminVerifyPage() {
                           {translateModerationStatus(rev.moderationStatus)}
                         </span>
                       </div>
-                      {rev.comment && <p className="mt-1.5 text-sm text-stone-700">{rev.comment}</p>}
+                      {rev.comment && (
+                        <p className="mt-1.5 text-sm text-stone-700">
+                          {translateReviewComment(rev.comment)}
+                        </p>
+                      )}
                       {rev.moderationNote && (
-                        <p className="mt-1 text-red-700">{rev.moderationNote}</p>
+                        <p className="mt-1 text-red-700">
+                          {translateModerationNote(rev.moderationNote)}
+                        </p>
                       )}
                     </div>
 

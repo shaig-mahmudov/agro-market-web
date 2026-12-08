@@ -19,6 +19,7 @@ export default function OrdersPage() {
     translatePaymentStatus,
     translateProductTitle,
     translateFarmName,
+    translateReviewComment,
   } = useLanguage();
   const [groups, setGroups] = useState<CheckoutGroup[]>([]);
   const [farmerOrders, setFarmerOrders] = useState<Order[]>([]);
@@ -272,7 +273,7 @@ export default function OrdersPage() {
       );
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to submit rating.");
+      setError(err instanceof ApiError ? err.message : t.ratings.submitError);
     } finally {
       setSubmittingRating(false);
     }
@@ -288,7 +289,7 @@ export default function OrdersPage() {
       setReplyDrafts((prev) => ({ ...prev, [reviewId]: "" }));
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to post reply.");
+      setError(err instanceof ApiError ? err.message : t.ratings.replyError);
     } finally {
       setSendingReplyId(null);
     }
@@ -386,7 +387,9 @@ export default function OrdersPage() {
                       </span>
                     </div>
                     {order.review.comment && (
-                      <p className="mt-1 text-stone-700">{order.review.comment}</p>
+                      <p className="mt-1 text-stone-700">
+                        {translateReviewComment(order.review.comment)}
+                      </p>
                     )}
                     {order.review.farmerReply ? (
                       <p className="mt-2 rounded-lg bg-white p-2 text-stone-600">
@@ -713,7 +716,9 @@ export default function OrdersPage() {
                             <span className="font-semibold text-[#1B4332]">
                               ({t.ratings.ratedBadge})
                             </span>
-                            {order.review.comment ? ` — ${order.review.comment}` : ""}
+                            {order.review.comment
+                              ? ` — ${translateReviewComment(order.review.comment)}`
+                              : ""}
                             {order.review.farmerReply && (
                               <p className="mt-1 text-stone-500">
                                 <strong>{t.ratings.farmerReplyLabel}</strong>{" "}
@@ -1016,7 +1021,8 @@ export default function OrdersPage() {
               <div>
                 <h2 className="text-lg font-bold text-[#1B4332]">{t.ratings.modalTitle}</h2>
                 <p className="text-xs text-stone-500">
-                  {ratingOrder.farmerName ?? t.orders.defaultFarm} • {t.orders.orderPrefix}
+                  {translateFarmName(ratingOrder.farmerName) || t.orders.defaultFarm} •{" "}
+                  {t.orders.orderPrefix}
                   {ratingOrder.id.slice(0, 8)}
                 </p>
               </div>

@@ -577,7 +577,10 @@ export default function CatalogPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            setReviewsModalFarmer({ id: farmer.id, name: displayName })
+                            setReviewsModalFarmer({
+                              id: farmer.id,
+                              name: farmer.businessName || farmer.fullName,
+                            })
                           }
                           className="shrink-0 rounded-lg bg-white px-2 py-0.5 font-semibold text-amber-700 shadow-2xs hover:bg-amber-50"
                         >
@@ -593,7 +596,10 @@ export default function CatalogPage() {
                             key={tp.id}
                             type="button"
                             onClick={() => {
-                              setSelectedFarmer({ id: farmer.id, name: displayName });
+                              setSelectedFarmer({
+                                id: farmer.id,
+                                name: farmer.businessName || farmer.fullName,
+                              });
                               setPage(1);
                             }}
                             className="rounded-md border border-[#D4DFD7] bg-white px-2 py-0.5 text-[11px] text-[#1B4332] hover:bg-[#E9F5EE]"
@@ -613,7 +619,8 @@ export default function CatalogPage() {
         {selectedFarmer && (
           <div className="flex items-center justify-between rounded-xl border border-[#B7E4C7] bg-[#E9F5EE] px-4 py-2.5 text-xs text-[#1B4332]">
             <span>
-              {t.discovery.filteringByFarmer} <strong>{selectedFarmer.name}</strong>
+              {t.discovery.filteringByFarmer}{" "}
+              <strong>{translateFarmName(selectedFarmer.name) || selectedFarmer.name}</strong>
             </span>
             <button
               type="button"
@@ -715,7 +722,10 @@ export default function CatalogPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          setReviewsModalFarmer({ id: farmer.id, name: displayName })
+                          setReviewsModalFarmer({
+                            id: farmer.id,
+                            name: farmer.businessName || farmer.fullName,
+                          })
                         }
                         className="rounded-xl border border-[#D4DFD7] px-3 py-1.5 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
                       >
@@ -724,7 +734,10 @@ export default function CatalogPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedFarmer({ id: farmer.id, name: displayName });
+                          setSelectedFarmer({
+                            id: farmer.id,
+                            name: farmer.businessName || farmer.fullName,
+                          });
                           setViewMode("products");
                           setPage(1);
                         }}
@@ -824,7 +837,7 @@ export default function CatalogPage() {
                                 setReviewsModalFarmer({
                                   id: product.farmer!.id,
                                   name:
-                                    translateFarmName(product.farmer!.businessName) ||
+                                    product.farmer!.businessName ||
                                     product.farmer!.fullName ||
                                     t.catalog.localFarm,
                                 })
