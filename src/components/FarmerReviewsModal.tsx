@@ -149,6 +149,27 @@ export function FarmerReviewsModal({
                       </p>
                     )}
 
+                    {review.photoUrls && review.photoUrls.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {review.photoUrls.map((url, idx) => (
+                          <a
+                            key={`${url}-${idx}`}
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="overflow-hidden rounded-lg border border-[#D4DFD7]"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`Review photo ${idx + 1}`}
+                              className="h-14 w-14 object-cover"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-stone-500">
                       <span className="rounded bg-stone-100 px-2 py-0.5">
                         {t.ratings.qualityLabel}: {review.qualityRating}/5

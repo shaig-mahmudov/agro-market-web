@@ -47,19 +47,24 @@ export default function OrdersPage() {
   const [communicationRating, setCommunicationRating] = useState(5);
   const [valueRating, setValueRating] = useState(5);
   const [ratingComment, setRatingComment] = useState("");
+  const [ratingPhotoUrls, setRatingPhotoUrls] = useState<string[]>([]);
+  const [uploadingRatingPhoto, setUploadingRatingPhoto] = useState(false);
   const [submittingRating, setSubmittingRating] = useState(false);
   const [ratingNotice, setRatingNotice] = useState<string | null>(null);
+  const [telegramNotice, setTelegramNotice] = useState<string | null>(null);
 
   // Farmer reply to review state
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [sendingReplyId, setSendingReplyId] = useState<string | null>(null);
+
+  const isFlatOrderView = user?.role === "Farmer" || user?.role === "Driver";
 
   const reload = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     setError(null);
     try {
-      if (user.role === "Farmer") {
+      if (isFlatOrderView) {
         const res = await ordersApi.listOrders();
         setFarmerOrders(res.items);
       } else {
@@ -71,19 +76,18 @@ export default function OrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, isFlatOrderView]);
 
   useEffect(() => {
     if (!user) return;
     let active = true;
-    const req =
-      user.role === "Farmer"
-        ? ordersApi.listOrders().then((res) => {
-            if (active) setFarmerOrders(res.items);
-          })
-        : ordersApi.listCheckoutGroups().then((res) => {
-            if (active) setGroups(res.items);
-          });
+    const req = isFlatOrderView
+      ? ordersApi.listOrders().then((res) => {
+          if (active) setFarmerOrders(res.items);
+        })
+      : ordersApi.listCheckoutGroups().then((res) => {
+          if (active) setGroups(res.items);
+        });
 
     req
       .catch((err) => {
@@ -98,7 +102,7 @@ export default function OrdersPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, isFlatOrderView]);
 
   if (!user) {
     return (
@@ -130,8 +134,39 @@ export default function OrdersPage() {
   async function handleRespond(orderId: string, accept: boolean) {
     setRespondingId(orderId);
     setError(null);
+    setTelegramNotice(null);
     try {
       await ordersApi.respond(orderId, accept);
+      await reload();
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : accept
+            ? t.orders.confirmError
+            : t.orders.rejectError
+      );
+    } finally {
+      setRespondingId(null);
+    }
+  }
+
+  async function handleTelegramSimulate(orderId: string, accept: boolean) {
+    setRespondingId(orderId);
+    setError(null);
+    setTelegramNotice(null);
+    try {
+      if (user?.telegramChatId) {
+        await ordersApi.simulateTelegramCallback({
+          telegramChatId: user.telegramChatId,
+          orderId,
+          accept,
+        });
+        setTelegramNotice(t.showcase.telegramSimulatedOk);
+      } else {
+        await ordersApi.respond(orderId, accept);
+        setTelegramNotice(t.showcase.telegramLinkNeededHint);
+      }
       await reload();
     } catch (err) {
       setError(
@@ -248,7 +283,22 @@ export default function OrdersPage() {
     setCommunicationRating(5);
     setValueRating(5);
     setRatingComment("");
+    setRatingPhotoUrls([]);
     setError(null);
+  }
+
+  async function handleUploadRatingPhoto(file: File | null) {
+    if (!file || ratingPhotoUrls.length >= 4) return;
+    setUploadingRatingPhoto(true);
+    setError(null);
+    try {
+      const uploaded = await ratingsApi.uploadPhoto(file);
+      setRatingPhotoUrls((prev) => [...prev, uploaded.url]);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.orders.uploadProofError);
+    } finally {
+      setUploadingRatingPhoto(false);
+    }
   }
 
   async function handleSubmitRating() {
@@ -264,6 +314,7 @@ export default function OrdersPage() {
         communicationRating,
         valueRating,
         comment: ratingComment.trim() || undefined,
+        photoUrls: ratingPhotoUrls.length > 0 ? ratingPhotoUrls : undefined,
       });
       setRatingOrder(null);
       setRatingNotice(
@@ -297,40 +348,65 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#1B4332]">
-            {user.role === "Farmer" ? t.orders.farmerTitle : t.orders.buyerTitle}
-          </h1>
-          <p className="text-sm text-stone-500">
-            {user.role === "Farmer" ? t.orders.farmerSubtitle : t.orders.buyerSubtitle}
-          </p>
+      <div className={`space-y-6 ${invoiceGroup ? "no-print" : ""}`}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#1B4332]">
+              {user.role === "Farmer"
+                ? t.orders.farmerTitle
+                : user.role === "Driver"
+                  ? t.showcase.driverOrdersTitle
+                  : t.orders.buyerTitle}
+            </h1>
+            <p className="text-sm text-stone-500">
+              {user.role === "Farmer"
+                ? t.orders.farmerSubtitle
+                : user.role === "Driver"
+                  ? t.showcase.driverOrdersSubtitle
+                  : t.orders.buyerSubtitle}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {user.role === "Driver" && (
+              <Link
+                href="/logistics"
+                className="rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2D6A4F]"
+              >
+                {t.showcase.openLogisticsBtn}
+              </Link>
+            )}
+            <Link
+              href="/"
+              className="rounded-xl border border-[#D4DFD7] bg-white px-4 py-2 text-sm font-semibold text-[#1B4332]"
+            >
+              {t.orders.browseProduce}
+            </Link>
+          </div>
         </div>
-        <Link
-          href="/"
-          className="rounded-xl border border-[#D4DFD7] bg-white px-4 py-2 text-sm font-semibold text-[#1B4332]"
-        >
-          {t.orders.browseProduce}
-        </Link>
-      </div>
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-          {error === "__LOAD_ERROR__" ? t.orders.loadError : error}
-        </div>
-      )}
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {error === "__LOAD_ERROR__" ? t.orders.loadError : error}
+          </div>
+        )}
 
-      {ratingNotice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          {ratingNotice}
-        </div>
-      )}
+        {ratingNotice && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+            {ratingNotice}
+          </div>
+        )}
 
-      {loading ? (
-        <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-stone-500">
-          {t.orders.loadingOrders}
-        </div>
-      ) : user.role === "Farmer" ? (
+        {telegramNotice && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+            {telegramNotice}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-stone-500">
+            {t.orders.loadingOrders}
+          </div>
+        ) : isFlatOrderView ? (
         farmerOrders.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-8 text-center text-sm text-stone-500">
             {t.orders.noFarmerOrders}
@@ -422,26 +498,55 @@ export default function OrdersPage() {
                     )}
                   </div>
                 )}
-                {order.status === "Pending" && (
-                  <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[#F0F3F1] pt-3">
-                    <button
-                      type="button"
-                      disabled={respondingId === order.id}
-                      onClick={() => void handleRespond(order.id, false)}
-                      className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                    >
-                      {respondingId === order.id
-                        ? t.common.updating
-                        : t.orders.rejectRestoreStock}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={respondingId === order.id}
-                      onClick={() => void handleRespond(order.id, true)}
-                      className="rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
-                    >
-                      {respondingId === order.id ? t.common.updating : t.orders.acceptOrder}
-                    </button>
+                {order.status === "Pending" && user.role === "Farmer" && (
+                  <div className="mt-4 space-y-3 border-t border-[#F0F3F1] pt-3">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={respondingId === order.id}
+                        onClick={() => void handleRespond(order.id, false)}
+                        className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                      >
+                        {respondingId === order.id
+                          ? t.common.updating
+                          : t.orders.rejectRestoreStock}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={respondingId === order.id}
+                        onClick={() => void handleRespond(order.id, true)}
+                        className="rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
+                      >
+                        {respondingId === order.id ? t.common.updating : t.orders.acceptOrder}
+                      </button>
+                    </div>
+
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-sky-950">{t.showcase.telegramPreviewTitle}</p>
+                          <p className="text-[11px] text-sky-800">{t.showcase.telegramPreviewDesc}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={respondingId === order.id}
+                            onClick={() => void handleTelegramSimulate(order.id, true)}
+                            className="rounded-lg bg-sky-700 px-3 py-1.5 font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
+                          >
+                            {t.showcase.telegramAcceptBtn}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={respondingId === order.id}
+                            onClick={() => void handleTelegramSimulate(order.id, false)}
+                            className="rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-semibold text-sky-900 hover:bg-sky-100 disabled:opacity-50"
+                          >
+                            {t.showcase.telegramRejectBtn}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
                 {order.fulfillmentType === "FarmerDelivery" && order.status === "Confirmed" && (
@@ -679,14 +784,29 @@ export default function OrdersPage() {
                                   </span>
                                 </div>
                                 {item.proofPhotoUrl && (
-                                  <a
-                                    href={item.proofPhotoUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-[11px] font-medium text-[#2D6A4F] underline"
-                                  >
-                                    {t.orders.viewScaleProof}
-                                  </a>
+                                  <div className="mt-1 flex items-center gap-2">
+                                    <a
+                                      href={item.proofPhotoUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-block overflow-hidden rounded-md border border-[#D4DFD7]"
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={item.proofPhotoUrl}
+                                        alt={item.productTitleSnapshot}
+                                        className="h-9 w-9 object-cover"
+                                      />
+                                    </a>
+                                    <a
+                                      href={item.proofPhotoUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="text-[11px] font-medium text-[#2D6A4F] underline"
+                                    >
+                                      {t.orders.viewScaleProof}
+                                    </a>
+                                  </div>
                                 )}
                               </div>
                             );
@@ -787,6 +907,27 @@ export default function OrdersPage() {
                           </div>
                         )}
 
+                        {isAdmin && order.status === "Pending" && (
+                          <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#E2E8E4] pt-2">
+                            <button
+                              type="button"
+                              disabled={respondingId === order.id}
+                              onClick={() => void handleRespond(order.id, false)}
+                              className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              {t.orders.rejectRestoreStock}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={respondingId === order.id}
+                              onClick={() => void handleRespond(order.id, true)}
+                              className="rounded-lg bg-[#1B4332] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
+                            >
+                              {t.orders.acceptOrder}
+                            </button>
+                          </div>
+                        )}
+
                         {isAdmin && order.status !== "Cancelled" && (
                           <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#E2E8E4] pt-2">
                             {order.paymentStatus !== "Paid" ? (
@@ -843,11 +984,12 @@ export default function OrdersPage() {
           })}
         </div>
       )}
+      </div>
 
       {/* Consolidated B2B Invoice Modal */}
       {invoiceGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#DCE6DF] bg-white p-6 shadow-xl">
+        <div className="invoice-print-modal fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="invoice-print-card max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#DCE6DF] bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-[#E2E8E4] pb-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#2D6A4F]">
@@ -863,7 +1005,7 @@ export default function OrdersPage() {
                   {new Date(invoiceGroup.createdAt).toLocaleDateString(dateLocale)}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="no-print flex gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -1077,6 +1219,49 @@ export default function OrdersPage() {
                 placeholder={t.ratings.commentPlaceholder}
                 className="w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-xs focus:border-[#1B4332] focus:outline-none"
               />
+
+              <div>
+                <label className="block font-semibold text-stone-700">
+                  {t.showcase.reviewPhotosLabel}
+                </label>
+                <input
+                  type="file"
+                  accept="image/webp,image/jpeg,image/png,.png,.jpg,.jpeg,.webp"
+                  disabled={uploadingRatingPhoto || ratingPhotoUrls.length >= 4}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    e.target.value = "";
+                    void handleUploadRatingPhoto(file);
+                  }}
+                  className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-2.5 py-1.5 text-xs"
+                />
+                {uploadingRatingPhoto && (
+                  <p className="mt-1 text-[11px] text-stone-500">{t.showcase.uploadingPhoto}</p>
+                )}
+                {ratingPhotoUrls.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {ratingPhotoUrls.map((url, idx) => (
+                      <div key={`${url}-${idx}`} className="relative">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`Review upload ${idx + 1}`}
+                          className="h-12 w-12 rounded-lg border border-[#D4DFD7] object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRatingPhotoUrls((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

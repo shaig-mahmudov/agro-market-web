@@ -439,3 +439,62 @@ export interface FarmerSentOfferItem {
   request: BuyerRequest;
 }
 
+export interface BootstrapAccountInfo {
+  id: string;
+  phoneNumber: string;
+  fullName: string;
+  role: UserRole;
+  isVerified: boolean;
+  businessName: string;
+  region: string;
+  address: string;
+}
+
+export interface BootstrapAccountsResponse {
+  demoOtpEnabled: boolean;
+  demoOtpCode: string | null;
+  accounts: BootstrapAccountInfo[];
+}
+
+export interface AdminOverview {
+  totalUsers: number;
+  verifiedUsers: number;
+  pendingUsers: number;
+  suspendedUsers: number;
+  farmersCount: number;
+  restaurantsCount: number;
+  driversCount: number;
+  activeProductsCount: number;
+  lowStockProductsCount: number;
+  autoPausedProductsCount: number;
+  highlightedProductsCount: number;
+  totalOrdersCount: number;
+  pendingOrdersCount: number;
+  confirmedOrdersCount: number;
+  inTransitOrdersCount: number;
+  pendingApprovalOrdersCount: number;
+  deliveredOrdersCount: number;
+  disputedOrdersCount: number;
+  cancelledOrdersCount: number;
+  totalGmvUsd: number;
+  totalPlatformFeesUsd: number;
+  paidAmountUsd: number;
+  unpaidAmountUsd: number;
+  activeDeliveryRunsCount: number;
+  openFraudAlertsCount: number;
+  flaggedReviewsCount: number;
+  openBuyerRequestsCount: number;
+}
+
+export interface AuditLogItem {
+  id: string;
+  actorUserId: string | null;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  ipAddress: string | null;
+  detailsJson: string | null;
+  createdAt: string;
+}
+
+

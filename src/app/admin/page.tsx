@@ -2,25 +2,34 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { adminApi, ApiError } from "@/lib/api";
+import { adminApi, ApiError, productsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useCurrency } from "@/lib/currency";
 import { useLanguage } from "@/lib/i18n";
 import type {
+  AdminOverview,
   AdminUserItem,
+  AuditLogItem,
   FarmerReview,
   FraudAlert,
   FraudAlertSeverity,
   FraudAlertStatus,
+  Product,
   ReviewModerationStatus,
   UserRole,
 } from "@/lib/types";
 
+type AdminTab = "users" | "fraud" | "reviews" | "products" | "audit";
+
 export default function AdminVerifyPage() {
   const { user } = useAuth();
+  const { formatPrice } = useCurrency();
   const {
     t,
     dateLocale,
     translateRole,
+    translateCategory,
+    translateProductTitle,
     translateFarmName,
     translateRegion,
     translateAlertStatus,
@@ -30,7 +39,12 @@ export default function AdminVerifyPage() {
     translateReviewComment,
     translateModerationNote,
   } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"users" | "fraud" | "reviews">("users");
+  const [activeTab, setActiveTab] = useState<AdminTab>("users");
+
+  // Overview state
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [reseeding, setReseeding] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Users tab state
   const [users, setUsers] = useState<AdminUserItem[]>([]);
@@ -49,7 +63,25 @@ export default function AdminVerifyPage() {
   const [reviewStatus, setReviewStatus] = useState<"" | ReviewModerationStatus>("Flagged");
   const [loadingReviews, setLoadingReviews] = useState(false);
 
+  // Products & Highlights tab state
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+
+  // Audit Logs tab state
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
+
+  const loadOverview = useCallback(async () => {
+    if (!user || user.role !== "Admin") return;
+    try {
+      const res = await adminApi.getOverview();
+      setOverview(res);
+    } catch {
+      // Non-blocking overview fetch
+    }
+  }, [user]);
 
   const loadUsers = useCallback(async () => {
     if (!user || user.role !== "Admin") return;
@@ -99,6 +131,48 @@ export default function AdminVerifyPage() {
     }
   }, [user, reviewStatus]);
 
+  const loadProducts = useCallback(async () => {
+    if (!user || user.role !== "Admin") return;
+    setLoadingProducts(true);
+    setError(null);
+    try {
+      const res = await productsApi.listMine();
+      setProducts(res.items);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+    } finally {
+      setLoadingProducts(false);
+    }
+  }, [user]);
+
+  const loadAuditLogs = useCallback(async () => {
+    if (!user || user.role !== "Admin") return;
+    setLoadingAudit(true);
+    setError(null);
+    try {
+      const res = await adminApi.listAuditLogs(1, 40);
+      setAuditLogs(res.items);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+    } finally {
+      setLoadingAudit(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || user.role !== "Admin") return;
+    let active = true;
+    adminApi
+      .getOverview()
+      .then((res) => {
+        if (active) setOverview(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   useEffect(() => {
     if (!user || user.role !== "Admin") return;
     let active = true;
@@ -139,7 +213,7 @@ export default function AdminVerifyPage() {
         .finally(() => {
           if (active) setLoadingAlerts(false);
         });
-    } else {
+    } else if (activeTab === "reviews") {
       adminApi
         .listRatingsForModeration(reviewStatus || undefined)
         .then((res) => {
@@ -153,6 +227,36 @@ export default function AdminVerifyPage() {
         })
         .finally(() => {
           if (active) setLoadingReviews(false);
+        });
+    } else if (activeTab === "products") {
+      productsApi
+        .listMine()
+        .then((res) => {
+          if (!active) return;
+          setProducts(res.items);
+          setError(null);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+        })
+        .finally(() => {
+          if (active) setLoadingProducts(false);
+        });
+    } else {
+      adminApi
+        .listAuditLogs(1, 40)
+        .then((res) => {
+          if (!active) return;
+          setAuditLogs(res.items);
+          setError(null);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+        })
+        .finally(() => {
+          if (active) setLoadingAudit(false);
         });
     }
 
@@ -175,10 +279,36 @@ export default function AdminVerifyPage() {
     );
   }
 
+  async function handleReseed() {
+    setReseeding(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi.seedSampleData();
+      setNotice(t.showcase.adminReseedSuccess);
+      await Promise.all([
+        loadOverview(),
+        activeTab === "users"
+          ? loadUsers()
+          : activeTab === "fraud"
+            ? loadAlerts()
+            : activeTab === "reviews"
+              ? loadReviews()
+              : activeTab === "products"
+                ? loadProducts()
+                : loadAuditLogs(),
+      ]);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "__LOAD_ERROR__");
+    } finally {
+      setReseeding(false);
+    }
+  }
+
   async function handleVerifyToggle(item: AdminUserItem, nextVerified: boolean, role?: UserRole) {
     try {
       await adminApi.verifyUser(item.id, nextVerified, role);
-      await loadUsers();
+      await Promise.all([loadUsers(), loadOverview()]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.admin.verifyError);
     }
@@ -206,7 +336,7 @@ export default function AdminVerifyPage() {
         next,
         next ? "Suspended by admin review" : undefined
       );
-      await loadUsers();
+      await Promise.all([loadUsers(), loadOverview()]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update suspension status.");
     }
@@ -215,7 +345,7 @@ export default function AdminVerifyPage() {
   async function handleAlertAction(id: string, status: FraudAlertStatus) {
     try {
       await adminApi.resolveFraudAlert(id, status);
-      await loadAlerts();
+      await Promise.all([loadAlerts(), loadOverview()]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update alert.");
     }
@@ -224,10 +354,28 @@ export default function AdminVerifyPage() {
   async function handleReviewModeration(id: string, status: ReviewModerationStatus) {
     try {
       await adminApi.moderateRating(id, status);
-      await loadReviews();
+      await Promise.all([loadReviews(), loadOverview()]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.trust.moderateError);
     }
+  }
+
+  async function handleProductHighlightToggle(product: Product) {
+    try {
+      const next = !product.isHighlighted;
+      await adminApi.highlightProduct(product.id, next, next ? 100 : 0);
+      await Promise.all([loadProducts(), loadOverview()]);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update product highlight.");
+    }
+  }
+
+  function switchTab(tab: AdminTab) {
+    if (tab === "products") setLoadingProducts(true);
+    if (tab === "audit") setLoadingAudit(true);
+    if (tab === "fraud") setLoadingAlerts(true);
+    if (tab === "reviews") setLoadingReviews(true);
+    setActiveTab(tab);
   }
 
   return (
@@ -238,42 +386,98 @@ export default function AdminVerifyPage() {
           <p className="text-sm text-stone-500">{t.admin.subtitle}</p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-[#D4DFD7] bg-white p-1 text-xs shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setActiveTab("users")}
-            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
-              activeTab === "users"
-                ? "bg-[#1B4332] text-white"
-                : "text-[#1F2933] hover:bg-[#E9F5EE]"
-            }`}
+            disabled={reseeding}
+            onClick={() => void handleReseed()}
+            className="rounded-xl border border-[#1B4332] bg-white px-3 py-1.5 text-xs font-semibold text-[#1B4332] hover:bg-[#E9F5EE] disabled:opacity-50"
           >
-            {t.trust.usersTab}
+            {reseeding ? t.common.updating : t.showcase.adminReseedBtn}
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("fraud")}
-            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
-              activeTab === "fraud"
-                ? "bg-[#1B4332] text-white"
-                : "text-[#1F2933] hover:bg-[#E9F5EE]"
-            }`}
-          >
-            {t.trust.fraudTab}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("reviews")}
-            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
-              activeTab === "reviews"
-                ? "bg-[#1B4332] text-white"
-                : "text-[#1F2933] hover:bg-[#E9F5EE]"
-            }`}
-          >
-            {t.trust.reviewsTab}
-          </button>
+
+          <div className="inline-flex flex-wrap rounded-xl border border-[#D4DFD7] bg-white p-1 text-xs shadow-2xs">
+            {(
+              [
+                ["users", t.trust.usersTab],
+                ["fraud", t.trust.fraudTab],
+                ["reviews", t.trust.reviewsTab],
+                ["products", t.showcase.adminProductsTab],
+                ["audit", t.showcase.adminAuditTab],
+              ] as const
+            ).map(([tabId, label]) => (
+              <button
+                key={tabId}
+                type="button"
+                onClick={() => switchTab(tabId)}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+                  activeTab === tabId
+                    ? "bg-[#1B4332] text-white"
+                    : "text-[#1F2933] hover:bg-[#E9F5EE]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
+      {/* Platform KPI Overview Strip */}
+      {overview && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="rounded-2xl border border-[#DCE6DF] bg-white p-3.5 shadow-2xs">
+            <p className="text-[11px] font-medium text-stone-500">{t.showcase.adminOverviewGmv}</p>
+            <p className="mt-1 text-lg font-bold text-[#1B4332]">
+              {formatPrice(overview.totalGmvUsd)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DCE6DF] bg-white p-3.5 shadow-2xs">
+            <p className="text-[11px] font-medium text-stone-500">{t.showcase.adminOverviewFees}</p>
+            <p className="mt-1 text-lg font-bold text-[#2D6A4F]">
+              {formatPrice(overview.totalPlatformFeesUsd)}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DCE6DF] bg-white p-3.5 shadow-2xs">
+            <p className="text-[11px] font-medium text-stone-500">
+              {t.showcase.adminOverviewOrders}
+            </p>
+            <p className="mt-1 text-lg font-bold text-[#1F2933]">
+              {overview.pendingOrdersCount} / {overview.totalOrdersCount}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DCE6DF] bg-white p-3.5 shadow-2xs">
+            <p className="text-[11px] font-medium text-stone-500">
+              {t.showcase.adminOverviewUsers}
+            </p>
+            <p className="mt-1 text-lg font-bold text-[#1F2933]">
+              {overview.verifiedUsers} / {overview.pendingUsers}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DCE6DF] bg-white p-3.5 shadow-2xs">
+            <p className="text-[11px] font-medium text-stone-500">
+              {t.showcase.adminOverviewTrust}
+            </p>
+            <p className="mt-1 text-lg font-bold text-amber-700">
+              {overview.openFraudAlertsCount} / {overview.flaggedReviewsCount}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[#DCE6DF] bg-white p-3.5 shadow-2xs">
+            <p className="text-[11px] font-medium text-stone-500">
+              {t.showcase.adminOverviewStock}
+            </p>
+            <p className="mt-1 text-lg font-bold text-[#1F2933]">
+              {overview.lowStockProductsCount} / {overview.autoPausedProductsCount}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+          ✓ {notice}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
@@ -625,6 +829,109 @@ export default function AdminVerifyPage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === "products" && (
+        <div className="space-y-3">
+          {loadingProducts ? (
+            <div className="rounded-2xl border border-[#E2E8E4] bg-white p-8 text-center text-sm text-stone-500">
+              ...
+            </div>
+          ) : products.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#C7D3CC] bg-white p-8 text-center text-sm text-stone-500">
+              {t.farmer.noListings}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {products.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2E8E4] bg-white p-4 text-xs shadow-xs"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-bold text-[#1F2933]">
+                        {translateProductTitle(p.title)}
+                      </span>
+                      {p.isHighlighted && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          ★ {t.discovery.highlightedBadge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-stone-500">
+                      {translateFarmName(p.farmer?.businessName) || p.farmer?.fullName || "—"} •{" "}
+                      {translateCategory(p.category)} • {p.availableStockKg} {t.common.kg} •{" "}
+                      {formatPrice(p.basePricePerKg)}/{t.common.kg}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleProductHighlightToggle(p)}
+                    className={`shrink-0 rounded-lg px-3 py-1.5 font-semibold ${
+                      p.isHighlighted
+                        ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                        : "border border-[#D4DFD7] text-[#1B4332] hover:bg-[#E9F5EE]"
+                    }`}
+                  >
+                    {p.isHighlighted
+                      ? t.showcase.unhighlightProductBtn
+                      : t.showcase.highlightProductBtn}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "audit" && (
+        <div className="overflow-x-auto rounded-2xl border border-[#E2E8E4] bg-white shadow-xs">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#E2E8E4] bg-[#F7FAF8] uppercase text-stone-600">
+              <tr>
+                <th className="px-4 py-3">{t.showcase.auditActionCol}</th>
+                <th className="px-4 py-3">{t.showcase.auditTargetCol}</th>
+                <th className="px-4 py-3">{t.showcase.auditDetailsCol}</th>
+                <th className="px-4 py-3 text-right">{t.showcase.auditTimeCol}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F0F3F1]">
+              {loadingAudit ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-stone-500">
+                    ...
+                  </td>
+                </tr>
+              ) : auditLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-stone-500">
+                    {t.showcase.noAuditLogs}
+                  </td>
+                </tr>
+              ) : (
+                auditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="px-4 py-3 font-mono font-semibold text-[#1B4332]">
+                      {log.action}
+                    </td>
+                    <td className="px-4 py-3 text-stone-700">
+                      {log.targetType}
+                      {log.targetId ? ` • ${log.targetId.slice(0, 8)}` : ""}
+                    </td>
+                    <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-stone-500">
+                      {log.detailsJson || "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right text-stone-500">
+                      {new Date(log.createdAt).toLocaleString(dateLocale)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

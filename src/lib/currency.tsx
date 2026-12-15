@@ -1,6 +1,11 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useSyncExternalStore,
+} from "react";
 
 export type CurrencyCode = "AZN" | "USD" | "EUR" | "TRY" | "RUB";
 
@@ -51,6 +56,28 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
 };
 
 const STORAGE_KEY = "agromarket_currency";
+const CURRENCY_EVENT = "agromarket_currency_changed";
+
+function readCurrencySnapshot(): CurrencyCode {
+  if (typeof window === "undefined") return "AZN";
+  const saved = localStorage.getItem(STORAGE_KEY) as CurrencyCode | null;
+  return saved && saved in CURRENCIES ? saved : "AZN";
+}
+
+function writeCurrencySnapshot(code: CurrencyCode) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(STORAGE_KEY, code);
+  window.dispatchEvent(new Event(CURRENCY_EVENT));
+}
+
+function subscribeCurrency(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(CURRENCY_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(CURRENCY_EVENT, callback);
+  };
+}
 
 interface CurrencyContextValue {
   currency: CurrencyCode;
@@ -64,18 +91,15 @@ interface CurrencyContextValue {
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
-  const [currency, setCurrencyState] = useState<CurrencyCode>(() => {
-    if (typeof window === "undefined") return "AZN";
-    const saved = localStorage.getItem(STORAGE_KEY) as CurrencyCode | null;
-    return saved && saved in CURRENCIES ? saved : "AZN";
-  });
+  const currency = useSyncExternalStore(
+    subscribeCurrency,
+    readCurrencySnapshot,
+    () => "AZN" as CurrencyCode
+  );
 
-  const setCurrency = (code: CurrencyCode) => {
-    setCurrencyState(code);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, code);
-    }
-  };
+  const setCurrency = useCallback((code: CurrencyCode) => {
+    writeCurrencySnapshot(code);
+  }, []);
 
   const config = CURRENCIES[currency];
 

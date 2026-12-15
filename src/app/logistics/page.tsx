@@ -541,6 +541,21 @@ export default function LogisticsPage() {
                                       }
                                       className="mt-1 w-full rounded-lg border border-[#D4DFD7] px-2 py-1 text-xs"
                                     />
+                                    {drafts[idx].proofUrl && (
+                                      <a
+                                        href={drafts[idx].proofUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="mt-1 inline-block"
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={drafts[idx].proofUrl}
+                                          alt={item.productTitleSnapshot}
+                                          className="h-10 w-10 rounded-md border border-[#D4DFD7] object-cover"
+                                        />
+                                      </a>
+                                    )}
                                   </label>
                                 </div>
                               );

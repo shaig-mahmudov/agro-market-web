@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ApiError, buyerRequestsApi, profileApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCurrency } from "@/lib/currency";
@@ -122,6 +123,7 @@ function offerStatusBadgeClass(status: BuyerRequestOfferStatus): string {
 }
 
 export default function BuyerRequestsPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const { config: currencyConfig, formatPrice, toDisplayAmount, fromDisplayAmount } =
     useCurrency();
@@ -602,6 +604,21 @@ export default function BuyerRequestsPage() {
     }
   }
 
+  async function handleConvertToOrder(requestId: string) {
+    setBusyActionId(requestId);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await buyerRequestsApi.convertToOrder(requestId);
+      setSuccessMsg(t.showcase.convertedToOrderSuccess);
+      router.push("/orders");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.requests.actionError);
+    } finally {
+      setBusyActionId(null);
+    }
+  }
+
   function renderRequestCard(req: BuyerRequest, defaultExpandOffers = false) {
     const isOwner = user?.id === req.buyerId || user?.role === "Admin";
     const canFarmerBid =
@@ -948,6 +965,18 @@ export default function BuyerRequestsPage() {
                     className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
                   >
                     {t.requests.deleteRequestBtn}
+                  </button>
+                )}
+                {req.status === "Fulfilled" && req.acceptedOfferId && (
+                  <button
+                    type="button"
+                    disabled={busyActionId === req.id}
+                    onClick={() => void handleConvertToOrder(req.id)}
+                    className="rounded-xl bg-[#1B4332] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-50"
+                  >
+                    {busyActionId === req.id
+                      ? t.showcase.convertingToOrder
+                      : t.showcase.convertToOrderBtn}
                   </button>
                 )}
               </div>

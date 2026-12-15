@@ -11,7 +11,6 @@ import { useCurrency } from "@/lib/currency";
 import { useLanguage } from "@/lib/i18n";
 import {
   CATALOG_CATEGORIES,
-  categoryForSearch,
   translateRegionQueryToApi,
   translateSearchQueryToApi,
 } from "@/lib/search";
@@ -30,7 +29,6 @@ export default function CatalogPage() {
     useCart();
   const { formatPrice } = useCurrency();
   const {
-    lang,
     t,
     translateCategory,
     translateFulfillmentType,
@@ -52,6 +50,7 @@ export default function CatalogPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
   const [region, setRegion] = useState("");
   const [isOrganic, setIsOrganic] = useState(false);
 
@@ -127,6 +126,7 @@ export default function CatalogPage() {
 
     productsApi
       .listCatalog({
+        category: category || undefined,
         region: apiRegion || undefined,
         search: apiSearch || undefined,
         farmerId: selectedFarmer?.id || undefined,
@@ -170,6 +170,7 @@ export default function CatalogPage() {
     };
   }, [
     viewMode,
+    category,
     region,
     search,
     selectedFarmer,
@@ -193,6 +194,7 @@ export default function CatalogPage() {
 
     farmersApi
       .list({
+        category: category || undefined,
         region: apiRegion || undefined,
         search: apiSearch || undefined,
         isOrganic: isOrganic || undefined,
@@ -223,6 +225,7 @@ export default function CatalogPage() {
     };
   }, [
     viewMode,
+    category,
     region,
     search,
     isOrganic,
@@ -252,6 +255,7 @@ export default function CatalogPage() {
     setHighlightedOnly(false);
     setFilterFulfillment("");
     setSortBy("recommended");
+    setCategory("");
     setSelectedFarmer(null);
     setPage(1);
   }
@@ -336,11 +340,11 @@ export default function CatalogPage() {
                   key={cat || "all"}
                   type="button"
                   onClick={() => {
-                    setSearch(cat ? (lang === "az" ? translateCategory(cat) : cat) : "");
+                    setCategory(cat);
                     setPage(1);
                   }}
                   className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    (cat ? categoryForSearch(search) === cat : !search)
+                    category === cat
                       ? "bg-[#1B4332] text-white"
                       : "bg-[#F1F5F2] text-[#1F2933] hover:bg-[#D8F3DC]"
                   }`}

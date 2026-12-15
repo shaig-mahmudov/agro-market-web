@@ -5,11 +5,25 @@ import Link from "next/link";
 import { ApiError, authApi, profileApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLanguage } from "@/lib/i18n";
-import type { ProfileResponse, TelegramDeepLinkResponse } from "@/lib/types";
+import type { FulfillmentType, ProfileResponse, TelegramDeepLinkResponse } from "@/lib/types";
+
+const FULFILLMENT_METHODS: FulfillmentType[] = [
+  "PlatformCourier",
+  "FarmerDelivery",
+  "BuyerPickup",
+];
+
+function deterministicChatId(phone: string): number {
+  let hash = 0;
+  for (let i = 0; i < phone.length; i++) {
+    hash = (hash * 31 + phone.charCodeAt(i)) % 900000;
+  }
+  return 994000000 + Math.abs(hash) + 1;
+}
 
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth();
-  const { t, translateRole } = useLanguage();
+  const { t, translateRole, translateFulfillmentType } = useLanguage();
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -19,8 +33,12 @@ export default function ProfilePage() {
   const [taxId, setTaxId] = useState("");
   const [approxDeliveryHoursMin, setApproxDeliveryHoursMin] = useState("12");
   const [approxDeliveryHoursMax, setApproxDeliveryHoursMax] = useState("24");
+  const [supportedFulfillmentTypes, setSupportedFulfillmentTypes] = useState<string[]>([
+    "PlatformCourier",
+  ]);
 
   const [telegramLink, setTelegramLink] = useState<TelegramDeepLinkResponse | null>(null);
+  const [simulatingTelegram, setSimulatingTelegram] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +59,12 @@ export default function ProfilePage() {
         }
         if (data.businessProfile.approxDeliveryHoursMax) {
           setApproxDeliveryHoursMax(String(data.businessProfile.approxDeliveryHoursMax));
+        }
+        if (
+          data.businessProfile.supportedFulfillmentTypes &&
+          data.businessProfile.supportedFulfillmentTypes.length > 0
+        ) {
+          setSupportedFulfillmentTypes(data.businessProfile.supportedFulfillmentTypes);
         }
       }
     });
@@ -77,6 +101,8 @@ export default function ProfilePage() {
           ? {
               approxDeliveryHoursMin: Number(approxDeliveryHoursMin) || undefined,
               approxDeliveryHoursMax: Number(approxDeliveryHoursMax) || undefined,
+              supportedFulfillmentTypes:
+                supportedFulfillmentTypes.length > 0 ? supportedFulfillmentTypes : undefined,
             }
           : {}),
       });
@@ -98,6 +124,35 @@ export default function ProfilePage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.profile.telegramError);
     }
+  }
+
+  async function handleSimulateTelegramLink() {
+    if (!user) return;
+    setSimulatingTelegram(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const link = telegramLink ?? (await authApi.telegramDeepLink());
+      setTelegramLink(link);
+      await authApi.linkTelegram({
+        telegramChatId: deterministicChatId(user.phoneNumber),
+        deepLinkToken: link.token,
+      });
+      const updated = await profileApi.getMine();
+      setProfile(updated);
+      await refreshUser();
+      setMessage(t.showcase.telegramSimSuccess);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.profile.telegramError);
+    } finally {
+      setSimulatingTelegram(false);
+    }
+  }
+
+  function toggleFulfillment(method: FulfillmentType) {
+    setSupportedFulfillmentTypes((prev) =>
+      prev.includes(method) ? prev.filter((item) => item !== method) : [...prev, method]
+    );
   }
 
   return (
@@ -225,6 +280,27 @@ export default function ProfilePage() {
                   className="mt-1 w-full rounded-xl border border-[#D4DFD7] px-3 py-2 text-sm"
                 />
               </div>
+              <div className="sm:col-span-2">
+                <span className="block text-xs font-semibold text-stone-700">
+                  {t.showcase.supportedFulfillmentLabel}
+                </span>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {FULFILLMENT_METHODS.map((method) => (
+                    <label
+                      key={method}
+                      className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#D4DFD7] bg-[#FAF9F6] px-3 py-2 text-xs font-medium text-[#1F2933]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={supportedFulfillmentTypes.includes(method)}
+                        onChange={() => toggleFulfillment(method)}
+                        className="h-4 w-4 accent-[#1B4332]"
+                      />
+                      <span>{translateFulfillmentType(method)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
             </>
           )}
           <div className="flex items-end justify-end">
@@ -248,13 +324,23 @@ export default function ProfilePage() {
             : t.profile.telegramUnlinked}
         </p>
 
-        <button
-          type="button"
-          onClick={handleGenerateTelegramLink}
-          className="mt-4 rounded-xl border border-[#1B4332] px-4 py-2 text-sm font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
-        >
-          {t.profile.generateTelegramLink}
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleGenerateTelegramLink}
+            className="rounded-xl border border-[#1B4332] px-4 py-2 text-sm font-semibold text-[#1B4332] hover:bg-[#E9F5EE]"
+          >
+            {t.profile.generateTelegramLink}
+          </button>
+          <button
+            type="button"
+            disabled={simulatingTelegram}
+            onClick={() => void handleSimulateTelegramLink()}
+            className="rounded-xl bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-60"
+          >
+            {simulatingTelegram ? t.common.updating : t.showcase.simulateTelegramLinkBtn}
+          </button>
+        </div>
 
         {telegramLink && (
           <div className="mt-4 rounded-xl bg-[#F7FAF8] p-4 text-xs">

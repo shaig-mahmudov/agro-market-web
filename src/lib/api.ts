@@ -1,6 +1,9 @@
 import type {
+  AdminOverview,
   AdminUserItem,
+  AuditLogItem,
   AuthResponse,
+  BootstrapAccountsResponse,
   BuyerRequest,
   BuyerRequestOffer,
   BuyerRequestStatus,
@@ -271,6 +274,34 @@ export const authApi = {
       auth: true,
     }),
 
+  linkTelegram: (payload: { telegramChatId: number; deepLinkToken?: string }) =>
+    apiFetch<{ userId: string; telegramChatId: number }>("/api/auth/link-telegram", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(payload),
+    }),
+
+  bootstrapAccounts: () =>
+    apiFetch<BootstrapAccountsResponse>("/api/auth/bootstrap-accounts"),
+
+  demoLogin: async (phoneNumber: string): Promise<AuthResponse> => {
+    try {
+      return await apiFetch<AuthResponse>("/api/auth/demo-login", {
+        method: "POST",
+        body: JSON.stringify({ phoneNumber }),
+      });
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+        const otp = await authApi.sendOtp(phoneNumber);
+        return await authApi.verifyOtp({
+          phoneNumber,
+          code: otp.devOtpCode || "123456",
+        });
+      }
+      throw err;
+    }
+  },
+
   logout: async () => {
     const { refreshToken } = getStoredTokens();
     if (refreshToken) {
@@ -400,6 +431,23 @@ export const adminApi = {
       auth: true,
       body: JSON.stringify({ paymentStatus, ...(paymentMethod ? { paymentMethod } : {}) }),
     }),
+
+  getOverview: () => apiFetch<AdminOverview>("/api/admin/overview", { auth: true }),
+
+  listAuditLogs: (page = 1, pageSize = 30) =>
+    apiFetch<PagedResult<AuditLogItem>>(
+      `/api/admin/audit-logs?page=${page}&pageSize=${pageSize}`,
+      { auth: true }
+    ),
+
+  seedSampleData: () =>
+    apiFetch<{
+      usersCreated: number;
+      profilesCreated: number;
+      productsCreated: number;
+      ordersCreated: number;
+      deliveryRunsCreated: number;
+    }>("/api/admin/seed", { method: "POST", auth: true }),
 };
 
 export const productsApi = {
@@ -644,6 +692,23 @@ export const ordersApi = {
       auth: true,
       body: JSON.stringify({ approve, ...(disputeNote ? { disputeNote } : {}) }),
     }),
+
+  simulateTelegramCallback: (payload: {
+    telegramChatId: number;
+    orderId: string;
+    accept: boolean;
+  }) =>
+    apiFetch<{ handled: string }>("/api/webhooks/telegram", {
+      method: "POST",
+      body: JSON.stringify({
+        update_id: Date.now(),
+        callback_query: {
+          id: `demo_${Date.now()}`,
+          from: { id: payload.telegramChatId },
+          data: `order:${payload.accept ? "accept" : "reject"}:${payload.orderId}`,
+        },
+      }),
+    }),
 };
 
 export const logisticsApi = {
@@ -797,4 +862,11 @@ export const buyerRequestsApi = {
         auth: true,
       }
     ),
+
+  convertToOrder: (requestId: string, paymentMethod: PaymentMethod = "CashOnDelivery") =>
+    apiFetch<CheckoutGroup>(`/api/buyer-requests/${requestId}/convert-to-order`, {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify({ paymentMethod }),
+    }),
 };
